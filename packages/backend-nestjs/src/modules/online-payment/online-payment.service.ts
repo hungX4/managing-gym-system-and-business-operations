@@ -55,6 +55,7 @@ export class OnlinePaymentService {
         const date = new Date();
         const createDate = format(date, 'yyyyMMddHHmmss');
         const tmnCode = this.configService.get<string>('VNP_TMN_CODE');
+        console.log('TMN CODE ĐANG GỬI:', tmnCode);
         const secretKey = this.configService.get<string>('VNP_HASH_SECRET');
         const vnpUrl = this.configService.get<string>(
             'VNP_URL',
@@ -116,11 +117,20 @@ export class OnlinePaymentService {
         const sub = await this.subRepo.findOne({ where: { subscriptionId: subId } });
 
         if (!sub) return { RspCode: '01', Message: 'Order not found' };
+
+        // 3. Kiểm tra số tiền thanh toán (VNPAY gửi đơn vị * 100)
+        const vnpAmount = Number(params['vnp_Amount']);
+        const expectedAmount = Math.round(Number(sub.actualPaid) * 100);
+        if (isNaN(vnpAmount) || vnpAmount !== expectedAmount) {
+            return { RspCode: '04', Message: 'Invalid amount' };
+        }
+
+        // 4. Kiểm tra trạng thái đơn hàng
         if (sub.status !== MemberSubscriptionStatus.PENDING) {
             return { RspCode: '02', Message: 'Order already confirmed' };
         }
 
-        // 3. Cập nhật kết quả (Dùng update() trực tiếp thay save() để tránh UpdateValuesMissingError)
+        // 5. Cập nhật kết quả (Dùng update() trực tiếp thay save() để tránh UpdateValuesMissingError)
         if (params['vnp_ResponseCode'] === '00') {
             await this.subRepo.update(
                 { subscriptionId: subId },

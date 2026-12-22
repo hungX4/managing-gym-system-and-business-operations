@@ -1,6 +1,8 @@
 import { Injectable, NestInterceptor, ExecutionContext, CallHandler } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { SKIP_TRANSFORM_KEY } from '../decorators/skip-transform.decorator';
 
 export interface StandardResponse<T> {
     statusCode: number;
@@ -10,8 +12,19 @@ export interface StandardResponse<T> {
 }
 
 @Injectable()
-export class TransformResponseInterceptor<T> implements NestInterceptor<T, StandardResponse<T>> {
-    intercept(context: ExecutionContext, next: CallHandler): Observable<StandardResponse<T>> {
+export class TransformResponseInterceptor<T> implements NestInterceptor<T, StandardResponse<T> | T> {
+    constructor(private readonly reflector: Reflector) { }
+
+    intercept(context: ExecutionContext, next: CallHandler): Observable<StandardResponse<T> | T> {
+        const skipTransform = this.reflector.getAllAndOverride<boolean>(SKIP_TRANSFORM_KEY, [
+            context.getHandler(),
+            context.getClass(),
+        ]);
+
+        if (skipTransform) {
+            return next.handle();
+        }
+
         const response = context.switchToHttp().getResponse();
         const statusCode = response.statusCode;
 

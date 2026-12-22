@@ -1,6 +1,6 @@
 process.env.TZ = 'Asia/Ho_Chi_Minh';
 import 'tsconfig-paths/register';
-import { NestFactory } from '@nestjs/core';
+import { NestFactory, Reflector } from '@nestjs/core';
 import { AppModule } from './app.module';
 import cookieParser from 'cookie-parser';
 import { ValidationPipe } from '@nestjs/common';
@@ -22,7 +22,7 @@ async function bootstrap() {
   //filters
   app.useGlobalFilters(new HttpExceptionFilter());
 
-  app.useGlobalInterceptors(new TransformResponseInterceptor());
+  app.useGlobalInterceptors(new TransformResponseInterceptor(app.get(Reflector)));
   app.enableCors({
     origin: 'http://localhost:5173',
     credentials: true,

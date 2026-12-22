@@ -4,6 +4,7 @@ import { BuyPackageOnlineDto } from './dto/buy-package-online.dto';
 import { CurrentUser } from '../user/decorator/user.decorator';
 // Import JwtAuthGuard tương ứng của hệ thống bạn
 import { JwtAuthGuard } from 'src/modules/auth/guards/jwt-auth.guard';
+import { SkipTransform } from 'src/common/decorators/skip-transform.decorator';
 
 @Controller('online-payment')
 export class OnlinePaymentController {
@@ -26,6 +27,7 @@ export class OnlinePaymentController {
     }
 
     @Get('vnpay-ipn')
+    @SkipTransform()
     async vnpayIPN(@Query() query: any) {
         return await this.onlinePaymentService.processVnpayIpn(query);
     }
