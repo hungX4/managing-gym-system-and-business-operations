@@ -7,7 +7,7 @@ import { RolesGuard } from '../auth/guards/roles.guad.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-// @Roles(Role.COACH, Role.ADMIN)
+@Roles(Role.COACH, Role.ADMIN)
 @Controller('bookings')
 export class BookingController {
     constructor(private readonly bookingService: BookingService) { }

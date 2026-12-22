@@ -21,3 +21,6 @@ mysql_data/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+#draft
+PROJECT_CONTEXT.md

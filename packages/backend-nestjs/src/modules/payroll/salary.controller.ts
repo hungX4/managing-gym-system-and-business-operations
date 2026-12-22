@@ -1,8 +1,14 @@
 // src/modules/salary/salary.controller.ts
-import { Controller, Get, Post, Patch, Query, Body, Param, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Query, Body, Param, ParseIntPipe, UseGuards } from '@nestjs/common';
 import { SalaryService } from './salary.service';
 import { GetSalaryQueryDto, FinalizeSalaryDto, GetSalaryDetailQueryDto } from './dto/salary.dto';
+import { RolesGuard } from '../auth/guards/roles.guad.guard';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { Roles } from '../auth/decorator/roles.decorator';
+import { Role } from '@gym/shared';
 
+UseGuards(RolesGuard, JwtAuthGuard);
+@Roles(Role.ADMIN, Role.COACH)
 @Controller('salary')
 export class SalaryController {
     constructor(private readonly salaryService: SalaryService) { }

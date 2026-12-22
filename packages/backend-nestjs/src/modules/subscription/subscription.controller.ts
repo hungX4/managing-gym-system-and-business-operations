@@ -34,7 +34,7 @@ export class SubscriptionController {
         @Req() req: any,
         @Query('memberId') queryMemberId?: string
     ) {
-        const currentUserId = req.user.userId;
+        const currentUserId = req.user.sub;
         const currentUserRole = req.user.roles || req.user.role;
         return await this.subscriptionService.getMemberSubscriptions(currentUserId, currentUserRole, queryMemberId);
     }

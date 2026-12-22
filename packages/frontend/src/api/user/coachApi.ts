@@ -10,12 +10,12 @@ export const coachApi = {
 
     // Private: HLV lấy thông tin của mình
     getMyProfile: () => {
-        return axiosClient.get('/coach/me');
+        return axiosClient.get('user/coach/me');
     },
 
     // Private: HLV cập nhật thông tin (Dùng FormData để upload ảnh)
     updateMyProfile: (formData: FormData) => {
-        return axiosClient.patch('/coach/me', formData, {
+        return axiosClient.patch('user/coach/me', formData, {
             headers: {
                 'Content-Type': 'multipart/form-data'
             }
