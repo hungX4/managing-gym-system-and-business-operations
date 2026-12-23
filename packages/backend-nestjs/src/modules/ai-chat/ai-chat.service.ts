@@ -8,13 +8,15 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, type Content, type Part } from '@google/genai';
 import { ConversationType, MessageSenderType, Role } from '@gym/shared';
 import { Conversation } from 'src/modules/chat/entities/conversation.entity';
 import { Message } from 'src/modules/chat/entities/message.entity';
 import { SendAiMessageDto } from './dto/send-message.dto';
 import { GetAiHistoryQueryDto } from './dto/get-history-query.dto';
 import { getSystemPromptByRole } from './prompts/role-system-prompts';
+import { getToolDeclarationsForRole } from './tools/ai-tools.registry';
+import { AiToolsExecutor } from './tools/ai-tools.executor';
 
 @Injectable()
 export class AiChatService {
@@ -22,6 +24,7 @@ export class AiChatService {
     private readonly ai: GoogleGenAI | null;
     private readonly modelName: string;
     private readonly CONTEXT_MESSAGE_LIMIT = 15;
+    private readonly MAX_TOOL_ROUNDS = 4;
 
     constructor(
         @InjectRepository(Conversation)
@@ -30,6 +33,7 @@ export class AiChatService {
         @InjectRepository(Message)
         private readonly messageRepo: Repository<Message>,
 
+        private readonly toolsExecutor: AiToolsExecutor,
         private readonly configService: ConfigService,
     ) {
         const apiKey = this.configService.get<string>('GEMINI_API_KEY');
@@ -52,7 +56,7 @@ export class AiChatService {
             take: this.CONTEXT_MESSAGE_LIMIT,
         });
 
-        const historyContents = recentMessages.reverse().map((msg) => ({
+        const contents: Content[] = recentMessages.reverse().map((msg) => ({
             role: msg.senderType === MessageSenderType.USER ? 'user' : 'model',
             parts: [{ text: msg.content }],
         }));
@@ -67,35 +71,100 @@ export class AiChatService {
             }),
         );
 
-        // 4. Gọi Gemini với System Prompt theo đúng Role từ JWT
-        let replyText: string;
-        try {
-            const response = await this.ai.models.generateContent({
-                model: this.modelName,
-                contents: [
-                    ...historyContents,
-                    { role: 'user', parts: [{ text: userMessage.content }] },
-                ],
-                config: {
-                    systemInstruction: getSystemPromptByRole(userRole),
-                },
-            });
+        contents.push({
+            role: 'user',
+            parts: [{ text: userMessage.content }],
+        });
 
-            replyText =
-                response.text?.trim() ||
-                'Xin lỗi, hiện tôi chưa thể tạo câu trả lời. Bạn vui lòng thử lại sau.';
+        // 4. Gọi Gemini với System Prompt & Tools đã lọc theo Role từ JWT (vòng lặp Function Calling)
+        const roleToolDeclarations = getToolDeclarationsForRole(userRole);
+        const systemInstruction = getSystemPromptByRole(userRole);
+        const toolsUsed = new Set<string>();
+
+        let replyText = '';
+        try {
+            for (let round = 0; round < this.MAX_TOOL_ROUNDS; round++) {
+                const response = await this.ai.models.generateContent({
+                    model: this.modelName,
+                    contents,
+                    config: {
+                        systemInstruction,
+                        tools:
+                            roleToolDeclarations.length > 0
+                                ? [{ functionDeclarations: roleToolDeclarations }]
+                                : undefined,
+                    },
+                });
+
+                const functionCalls = response.functionCalls;
+                if (!functionCalls || functionCalls.length === 0) {
+                    replyText = response.text?.trim() || '';
+                    break;
+                }
+
+                // Lưu nguyên turn của model (giữ thoughtSignature / functionCall parts)
+                const modelContent = response.candidates?.[0]?.content;
+                if (modelContent) {
+                    contents.push(modelContent);
+                } else {
+                    contents.push({
+                        role: 'model',
+                        parts: functionCalls.map((call) => ({
+                            functionCall: {
+                                id: call.id,
+                                name: call.name,
+                                args: call.args,
+                            },
+                        })),
+                    });
+                }
+
+                // Thực thi từng tool qua lớp bảo mật 2 (AiToolsExecutor)
+                const responseParts: Part[] = [];
+                for (const call of functionCalls) {
+                    const toolName = call.name ?? '';
+                    toolsUsed.add(toolName);
+
+                    const result = await this.toolsExecutor.execute(
+                        toolName,
+                        call.args as Record<string, any> | undefined,
+                        { userId, userRole },
+                    );
+
+                    responseParts.push({
+                        functionResponse: {
+                            id: call.id,
+                            name: toolName,
+                            response: { result },
+                        },
+                    });
+                }
+
+                contents.push({
+                    role: 'user',
+                    parts: responseParts,
+                });
+            }
+
+            if (!replyText) {
+                replyText =
+                    'Xin lỗi, hiện tôi chưa thể tổng hợp câu trả lời. Bạn vui lòng thử lại sau.';
+            }
         } catch (error) {
-            this.logger.error('Lỗi khi gọi Gemini API', error);
+            this.logger.error('Lỗi khi gọi Gemini API / Function Calling', error);
             throw new InternalServerErrorException('AI_SERVICE_UNAVAILABLE');
         }
 
-        // 5. Lưu phản hồi của AI và cập nhật thời gian conversation
+        // 5. Lưu phản hồi của AI (kèm metadata toolsUsed) và cập nhật thời gian conversation
+        const metadata = toolsUsed.size > 0 ? { toolsUsed: Array.from(toolsUsed) } : null;
+
         const assistantMessage = await this.messageRepo.save(
             this.messageRepo.create({
                 conversationId: conversation.conversationId,
                 senderType: MessageSenderType.MODEL,
                 senderId: null,
                 content: replyText,
+                metadata,
             }),
         );
 
@@ -116,6 +185,7 @@ export class AiChatService {
                 messageId: assistantMessage.messageId,
                 senderType: assistantMessage.senderType,
                 content: assistantMessage.content,
+                metadata: assistantMessage.metadata ?? null,
                 createdAt: assistantMessage.createdAt,
             },
         };
