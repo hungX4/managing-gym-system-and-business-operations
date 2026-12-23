@@ -17,6 +17,8 @@ import { CheckinModule } from './modules/checkin/checkin.module';
 import { RevenueModule } from './modules/revenue/revenue.module';
 import { OnlinePaymentModule } from './modules/online-payment/online-payment.module';
 import { PostsModule } from './modules/posts/posts.module';
+import { ChatModule } from './modules/chat/chat.module';
+import { AiChatModule } from './modules/ai-chat/ai-chat.module';
 @Module({
   imports: [
     // chỉ định đường dẫn tới file .env của Express cũ
@@ -63,7 +65,9 @@ import { PostsModule } from './modules/posts/posts.module';
     CheckinModule,
     RevenueModule,
     OnlinePaymentModule,
-    PostsModule
+    PostsModule,
+    ChatModule,
+    AiChatModule
   ],
   controllers: [AppController],
   providers: [AppService],
