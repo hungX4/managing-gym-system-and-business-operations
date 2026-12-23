@@ -8,5 +8,6 @@ import { MemberSubscription } from '../subscription/entities/member-subscription
     imports: [TypeOrmModule.forFeature([MemberSubscription])],
     controllers: [RevenueController],
     providers: [RevenueService],
+    exports: [RevenueService],
 })
 export class RevenueModule { }
