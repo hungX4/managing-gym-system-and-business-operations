@@ -81,6 +81,11 @@
       "ts"
     ],
     "rootDir": "src",
+    "moduleNameMapper": {
+      "^@gym/shared$": "<rootDir>/../../shared/src",
+      "^@gym/shared/(.*)$": "<rootDir>/../../shared/src/$1",
+      "^src/(.*)$": "<rootDir>/$1"
+    },
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
