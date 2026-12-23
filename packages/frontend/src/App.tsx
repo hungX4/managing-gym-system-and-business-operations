@@ -5,6 +5,7 @@ import AppRoutes from './routes/AppRoutes';
 import Navbar from './components/Layout/NavBar';
 import { Toaster } from 'react-hot-toast';
 import ScrollToTop from './components/ScrollToTop';
+import AiChatWidget from './components/chat/AiChatWidget';
 const App: React.FC = () => {
   return (
     <>
@@ -19,6 +20,7 @@ const App: React.FC = () => {
 
 
         <Footer />
+        <AiChatWidget />
       </BrowserRouter>
     </>
   );
