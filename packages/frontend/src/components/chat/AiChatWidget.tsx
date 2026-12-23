@@ -1,6 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Bot, Database, Loader2, Maximize2, MessageSquare, Minimize2, Send, Sparkles, X } from 'lucide-react';
+import {
+    Database,
+    Dumbbell,
+    Loader2,
+    Maximize2,
+    MessageSquareText,
+    Minimize2,
+    SendHorizontal,
+    X,
+} from 'lucide-react';
 import { MessageSenderType, Role } from '@gym/shared';
 import toast from 'react-hot-toast';
 import { aiChatApi, type AiChatMessage } from '../../api/ai-chat/aiChat.api';
@@ -224,23 +233,26 @@ export const AiChatWidget: React.FC = () => {
             {/* Cửa sổ Chat — Fullscreen trên mobile (<640px), popup responsive từ tablet/laptop/PC */}
             {isOpen && (
                 <div
-                    className={`fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0d0d10] shadow-[0_20px_60px_rgba(0,0,0,0.85)] transition-all duration-200 sm:inset-auto sm:bottom-24 sm:right-6 sm:rounded-2xl sm:border sm:border-zinc-800 ${panelSizeClasses}`}
+                    className={`fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#111215] shadow-2xl transition-all duration-200 sm:inset-auto sm:bottom-24 sm:right-6 sm:rounded-2xl sm:border sm:border-zinc-800 ${panelSizeClasses}`}
                 >
                     {/* Header */}
-                    <div className="flex shrink-0 items-center justify-between border-b border-zinc-800 bg-[#141418] px-4 py-3">
+                    <div className="flex shrink-0 items-center justify-between border-b border-zinc-800 bg-[#18191d] px-4 py-3">
                         <div className="flex min-w-0 items-center gap-2.5">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-600/20 text-red-500">
-                                <Bot className="h-5 w-5" />
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 text-zinc-100">
+                                <Dumbbell className="h-4 w-4" />
                             </div>
                             <div className="min-w-0">
                                 <div className="flex items-center gap-2">
-                                    <h3 className="truncate text-sm font-bold text-white">Trợ lý AI Gym</h3>
-                                    <span className="shrink-0 rounded-md bg-red-600/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-400">
+                                    <h3 className="truncate text-sm font-semibold text-zinc-100">
+                                        Trợ lý FitStation
+                                    </h3>
+                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-300">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-[#b91c1c]" />
                                         {ROLE_LABELS[userRole]}
                                     </span>
                                 </div>
                                 <p className="truncate text-[11px] text-zinc-400">
-                                    Tra cứu dữ liệu theo quyền tài khoản
+                                    Hỗ trợ tra cứu thông tin phòng tập
                                 </p>
                             </div>
                         </div>
@@ -248,7 +260,7 @@ export const AiChatWidget: React.FC = () => {
                             {/* Nút phóng to / thu gọn cho màn hình từ tablet trở lên */}
                             <button
                                 onClick={() => setIsExpanded((prev) => !prev)}
-                                className="hidden rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-white sm:inline-flex"
+                                className="hidden rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 sm:inline-flex"
                                 aria-label={isExpanded ? 'Thu gọn khung chat' : 'Phóng to khung chat'}
                                 title={isExpanded ? 'Thu gọn' : 'Phóng to'}
                             >
@@ -260,7 +272,7 @@ export const AiChatWidget: React.FC = () => {
                             </button>
                             <button
                                 onClick={() => setIsOpen(false)}
-                                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+                                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
                                 aria-label="Đóng khung chat"
                             >
                                 <X className="h-5 w-5 sm:h-4 sm:w-4" />
@@ -275,7 +287,7 @@ export const AiChatWidget: React.FC = () => {
                                 <button
                                     onClick={handleLoadMore}
                                     disabled={isLoadingHistory}
-                                    className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs text-zinc-300 transition hover:border-red-600 hover:text-white disabled:opacity-50"
+                                    className="rounded-full border border-zinc-700 bg-zinc-800/80 px-3 py-1 text-xs text-zinc-300 transition hover:border-zinc-500 hover:text-white disabled:opacity-50"
                                 >
                                     {isLoadingHistory ? 'Đang tải...' : 'Tải thêm tin nhắn cũ'}
                                 </button>
@@ -291,21 +303,21 @@ export const AiChatWidget: React.FC = () => {
 
                         {!isLoadingHistory && messages.length === 0 && (
                             <div className="flex h-full flex-col items-center justify-center px-2 text-center">
-                                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-red-600/15 text-red-500">
-                                    <Sparkles className="h-6 w-6" />
+                                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-zinc-700 bg-zinc-800/80 text-zinc-200">
+                                    <Dumbbell className="h-5 w-5" />
                                 </div>
-                                <p className="text-sm font-semibold text-white">
-                                    Xin chào{currentUser.fullName ? `, ${currentUser.fullName}` : ''}!
+                                <p className="text-sm font-semibold text-zinc-100">
+                                    Xin chào{currentUser.fullName ? `, ${currentUser.fullName}` : ''}
                                 </p>
                                 <p className="mt-1 max-w-[280px] text-xs text-zinc-400">
-                                    Bạn có thể hỏi nhanh về dữ liệu phòng tập hoặc chọn gợi ý bên dưới.
+                                    Bạn có thể hỏi nhanh thông tin phòng tập hoặc chọn gợi ý bên dưới.
                                 </p>
                                 <div className="mt-4 flex w-full max-w-sm flex-col gap-2">
                                     {quickPrompts.map((prompt) => (
                                         <button
                                             key={prompt}
                                             onClick={() => handleSend(prompt)}
-                                            className="rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-2.5 text-left text-xs text-zinc-200 transition hover:border-red-600/70 hover:bg-zinc-900 sm:py-2"
+                                            className="rounded-xl border border-zinc-800 bg-[#18191d] px-3 py-2.5 text-left text-xs text-zinc-200 transition hover:border-zinc-600 hover:bg-zinc-800 sm:py-2"
                                         >
                                             {prompt}
                                         </button>
@@ -326,8 +338,8 @@ export const AiChatWidget: React.FC = () => {
                                     <div
                                         className={`max-w-[88%] break-words whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[85%] ${
                                             isUser
-                                                ? 'rounded-br-sm bg-red-600 text-white'
-                                                : 'rounded-bl-sm border border-zinc-800 bg-[#18181d] text-zinc-100'
+                                                ? 'rounded-br-sm bg-[#991b1b] text-zinc-50'
+                                                : 'rounded-bl-sm border border-zinc-800 bg-[#1a1b20] text-zinc-200'
                                         }`}
                                     >
                                         {msg.content}
@@ -339,7 +351,7 @@ export const AiChatWidget: React.FC = () => {
                                             {toolsUsed.map((tool) => (
                                                 <span
                                                     key={tool}
-                                                    className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] text-zinc-400"
+                                                    className="rounded border border-zinc-800 bg-[#18191d] px-1.5 py-0.5 text-[10px] text-zinc-400"
                                                 >
                                                     {TOOL_LABELS[tool] ?? tool}
                                                 </span>
@@ -352,9 +364,9 @@ export const AiChatWidget: React.FC = () => {
 
                         {isSending && (
                             <div className="flex items-start">
-                                <div className="flex items-center gap-2 rounded-2xl rounded-bl-sm border border-zinc-800 bg-[#18181d] px-3.5 py-2.5 text-xs text-zinc-400">
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-red-500" />
-                                    <span>Đang tra cứu & soạn câu trả lời...</span>
+                                <div className="flex items-center gap-2 rounded-2xl rounded-bl-sm border border-zinc-800 bg-[#1a1b20] px-3.5 py-2.5 text-xs text-zinc-400">
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-300" />
+                                    <span>Đang tra cứu dữ liệu...</span>
                                 </div>
                             </div>
                         )}
@@ -364,12 +376,12 @@ export const AiChatWidget: React.FC = () => {
 
                     {/* Gợi ý nhanh khi đã có lịch sử */}
                     {messages.length > 0 && !isSending && (
-                        <div className="no-scrollbar flex shrink-0 gap-1.5 overflow-x-auto border-t border-zinc-800/70 bg-[#111115] px-3 py-2">
+                        <div className="no-scrollbar flex shrink-0 gap-1.5 overflow-x-auto border-t border-zinc-800/80 bg-[#141519] px-3 py-2">
                             {quickPrompts.map((prompt) => (
                                 <button
                                     key={prompt}
                                     onClick={() => handleSend(prompt)}
-                                    className="shrink-0 rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-300 transition hover:border-red-600 hover:text-white"
+                                    className="shrink-0 rounded-full border border-zinc-800 bg-[#1a1b20] px-2.5 py-1 text-[11px] text-zinc-300 transition hover:border-zinc-600 hover:text-white"
                                 >
                                     {prompt}
                                 </button>
@@ -378,7 +390,7 @@ export const AiChatWidget: React.FC = () => {
                     )}
 
                     {/* Ô nhập tin nhắn (text-base trên mobile để tránh iOS tự zoom) */}
-                    <div className="shrink-0 border-t border-zinc-800 bg-[#141418] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                    <div className="shrink-0 border-t border-zinc-800 bg-[#18191d] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                         <div className="flex items-end gap-2">
                             <textarea
                                 rows={1}
@@ -387,30 +399,34 @@ export const AiChatWidget: React.FC = () => {
                                 onKeyDown={handleKeyDown}
                                 placeholder="Nhập câu hỏi... (Enter để gửi)"
                                 disabled={isSending}
-                                className="custom-scrollbar max-h-28 min-h-[40px] flex-1 resize-none rounded-xl border border-zinc-800 bg-[#0d0d10] px-3 py-2 text-base text-white placeholder-zinc-500 outline-none transition focus:border-red-600 disabled:opacity-50 sm:text-sm"
+                                className="custom-scrollbar max-h-28 min-h-[40px] flex-1 resize-none rounded-xl border border-zinc-700/80 bg-[#111215] px-3 py-2 text-base text-zinc-100 placeholder-zinc-500 outline-none transition focus:border-zinc-500 disabled:opacity-50 sm:text-sm"
                             />
                             <button
                                 onClick={() => handleSend()}
                                 disabled={isSending || !input.trim()}
-                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#b91c1c] text-white transition hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-40"
                                 aria-label="Gửi tin nhắn"
                             >
-                                <Send className="h-4 w-4" />
+                                <SendHorizontal className="h-4 w-4" />
                             </button>
                         </div>
                     </div>
                 </div>
             )}
 
-            {/* Nút bong bóng mở chat — ẩn khi đang mở fullscreen trên mobile */}
+            {/* Nút bong bóng mở chat — tông đỏ đậm lì khỏe khoắn, ẩn khi đang mở fullscreen trên mobile */}
             <button
                 onClick={() => setIsOpen((prev) => !prev)}
-                className={`fixed bottom-4 right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-red-600 text-white shadow-[0_10px_30px_rgba(220,38,38,0.45)] transition hover:scale-105 hover:bg-red-700 sm:bottom-6 sm:right-6 sm:h-14 sm:w-14 ${
+                className={`fixed bottom-4 right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-red-800/60 bg-[#b91c1c] text-white shadow-lg transition hover:bg-[#991b1b] sm:bottom-6 sm:right-6 sm:h-14 sm:w-14 ${
                     isOpen ? 'hidden sm:flex' : 'flex'
                 }`}
-                aria-label="Mở Trợ lý AI Gym"
+                aria-label="Mở Trợ lý FitStation"
             >
-                {isOpen ? <X className="h-6 w-6" /> : <MessageSquare className="h-5 w-5 sm:h-6 sm:w-6" />}
+                {isOpen ? (
+                    <X className="h-5 w-5 sm:h-6 sm:w-6" />
+                ) : (
+                    <MessageSquareText className="h-5 w-5 sm:h-6 sm:w-6" />
+                )}
             </button>
         </>
     );
