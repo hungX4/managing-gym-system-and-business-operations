@@ -1,10 +1,11 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from "typeorm";
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from "typeorm";
 import { MemberSubscriptionStatus, PaymentMethod } from "@gym/shared";
 import { Package } from "./package.entity";
 import { User } from "../../user/entities/user.entity";
 import { UsageLog } from "src/modules/attendance/entities/usage-log.entity";
 
 @Entity('member_subscription')
+@Index('idx_member_subscription_status_created_at', ['status', 'createdAt'])
 export class MemberSubscription {
     @PrimaryGeneratedColumn()
     subscriptionId!: number;

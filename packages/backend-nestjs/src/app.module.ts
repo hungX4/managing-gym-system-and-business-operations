@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import * as path from 'path';
 import { UserModule } from './modules/user/user.module';
@@ -26,6 +27,7 @@ import { PostsModule } from './modules/posts/posts.module';
         path.resolve(__dirname, '../../backend/.env')
       ],
     }),
+    ScheduleModule.forRoot(),
     TypeOrmModule.forRootAsync({
 
       imports: [ConfigModule],

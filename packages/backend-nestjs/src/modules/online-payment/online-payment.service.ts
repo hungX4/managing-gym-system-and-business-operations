@@ -1,7 +1,8 @@
-import { Injectable, BadRequestException, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, BadRequestException, InternalServerErrorException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { LessThan, Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { format } from 'date-fns';
 import * as crypto from 'crypto';
 import * as qs from 'qs';
@@ -11,6 +12,10 @@ import { BuyPackageOnlineRequestDto, MemberSubscriptionStatus, PackageType, Paym
 
 @Injectable()
 export class OnlinePaymentService {
+    private readonly logger = new Logger(OnlinePaymentService.name);
+    private readonly VNPAY_EXPIRE_MINUTES = 15;
+    private readonly PENDING_TIMEOUT_MINUTES = 20;
+
     constructor(
         @InjectRepository(Package)
         private readonly pkgRepo: Repository<Package>,
@@ -54,6 +59,10 @@ export class OnlinePaymentService {
         // 4. Cấu hình tham số VNPAY
         const date = new Date();
         const createDate = format(date, 'yyyyMMddHHmmss');
+        const expireDate = format(
+            new Date(date.getTime() + this.VNPAY_EXPIRE_MINUTES * 60 * 1000),
+            'yyyyMMddHHmmss',
+        );
         const tmnCode = this.configService.get<string>('VNP_TMN_CODE');
         console.log('TMN CODE ĐANG GỬI:', tmnCode);
         const secretKey = this.configService.get<string>('VNP_HASH_SECRET');
@@ -83,6 +92,7 @@ export class OnlinePaymentService {
             vnp_ReturnUrl: returnUrl,
             vnp_IpAddr: ipAddress,
             vnp_CreateDate: createDate,
+            vnp_ExpireDate: expireDate,
         };
 
         // 5. Sắp xếp và Tạo chữ ký bảo mật (Checksum)
@@ -143,6 +153,26 @@ export class OnlinePaymentService {
                 { status: MemberSubscriptionStatus.CANCELLED }
             );
             return { RspCode: '00', Message: 'Confirm Success' };
+        }
+    }
+
+    // Tự động hủy các đơn PENDING treo quá 20 phút (lớn hơn vnp_ExpireDate 15p để tránh race condition với IPN)
+    @Cron(CronExpression.EVERY_5_MINUTES)
+    async cancelExpiredPendingSubscriptions() {
+        const expiredBefore = new Date(Date.now() - this.PENDING_TIMEOUT_MINUTES * 60 * 1000);
+
+        const result = await this.subRepo.update(
+            {
+                status: MemberSubscriptionStatus.PENDING,
+                createdAt: LessThan(expiredBefore),
+            },
+            { status: MemberSubscriptionStatus.CANCELLED },
+        );
+
+        if (result.affected && result.affected > 0) {
+            this.logger.log(
+                `Đã tự động chuyển ${result.affected} giao dịch PENDING quá ${this.PENDING_TIMEOUT_MINUTES} phút sang CANCELLED.`,
+            );
         }
     }
 
