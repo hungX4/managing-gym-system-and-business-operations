@@ -68,3 +68,13 @@ export enum UsageLogStatus {
     SELFCHECKIN = 'SELFCHECKIN',
     COACHCHECKIN = 'COACHCHECKIN'
 }
+
+export enum ConversationType {
+    AI_ASSISTANT = 'AI_ASSISTANT',
+    PT_MEMBER = 'PT_MEMBER'
+}
+
+export enum MessageSenderType {
+    USER = 'USER',
+    MODEL = 'MODEL'
+}
