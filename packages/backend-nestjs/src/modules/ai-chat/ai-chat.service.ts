@@ -38,7 +38,7 @@ export class AiChatService {
     ) {
         const apiKey = this.configService.get<string>('GEMINI_API_KEY');
         this.ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
-        this.modelName = this.configService.get<string>('GEMINI_MODEL', 'gemini-2.5-flash');
+        this.modelName = this.configService.get<string>('GEMINI_MODEL', 'gemini-3.5-flash-lite');
     }
 
     async sendMessage(userId: string, userRole: Role, dto: SendAiMessageDto) {
