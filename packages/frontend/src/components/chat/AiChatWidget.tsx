@@ -13,6 +13,8 @@ import {
 import { MessageSenderType, Role } from '@gym/shared';
 import toast from 'react-hot-toast';
 import { aiChatApi, type AiChatMessage } from '../../api/ai-chat/aiChat.api';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 interface StoredUser {
     userId?: string | number;
@@ -336,13 +338,40 @@ export const AiChatWidget: React.FC = () => {
                                     className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
                                 >
                                     <div
-                                        className={`max-w-[88%] break-words whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[85%] ${
-                                            isUser
-                                                ? 'rounded-br-sm bg-[#991b1b] text-zinc-50'
-                                                : 'rounded-bl-sm border border-zinc-800 bg-[#1a1b20] text-zinc-200'
-                                        }`}
+                                        className={`max-w-[88%] break-words  rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[85%] ${isUser
+                                            ? 'whitespace-pre-wrap rounded-br-sm bg-[#991b1b] text-zinc-50'
+                                            : 'rounded-bl-sm border border-zinc-800 bg-[#1a1b20] text-zinc-200'
+                                            }`}
                                     >
-                                        {msg.content}
+                                        {isUser ? (msg.content) : (
+                                            <ReactMarkdown
+                                                remarkPlugins={[remarkGfm]}
+                                                components={{
+                                                    p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                                                    ul: ({ children }) => <ul className="mb-2 list-disc space-y-1 pl-5 last:mb-0">{children}</ul>,
+                                                    ol: ({ children }) => <ol className="mb-2 list-decimal space-y-1 pl-5 last:mb-0">{children}</ol>,
+                                                    strong: ({ children }) => <strong className="font-semibold text-white">{children}</strong>,
+                                                    table: ({ children }) => (
+                                                        <div className="my-2 overflow-x-auto rounded-lg border border-zinc-700">
+                                                            <table className="w-full border-collapse text-left text-xs">{children}</table>
+                                                        </div>
+                                                    ),
+                                                    th: ({ children }) => (
+                                                        <th className="border-b border-zinc-700 bg-zinc-800/80 px-2.5 py-1.5 font-semibold text-zinc-100">
+                                                            {children}
+                                                        </th>
+                                                    ),
+                                                    td: ({ children }) => (
+                                                        <td className="border-b border-zinc-800 px-2.5 py-1.5 text-zinc-300">{children}</td>
+                                                    ),
+                                                    code: ({ children }) => (
+                                                        <code className="rounded bg-zinc-800 px-1 py-0.5 text-xs text-zinc-100">{children}</code>
+                                                    ),
+                                                }}
+                                            >
+                                                {msg.content}
+                                            </ReactMarkdown>
+                                        )}
                                     </div>
 
                                     {!isUser && toolsUsed.length > 0 && (
@@ -417,9 +446,8 @@ export const AiChatWidget: React.FC = () => {
             {/* Nút bong bóng mở chat — tông đỏ đậm lì khỏe khoắn, ẩn khi đang mở fullscreen trên mobile */}
             <button
                 onClick={() => setIsOpen((prev) => !prev)}
-                className={`fixed bottom-4 right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-red-800/60 bg-[#b91c1c] text-white shadow-lg transition hover:bg-[#991b1b] sm:bottom-6 sm:right-6 sm:h-14 sm:w-14 ${
-                    isOpen ? 'hidden sm:flex' : 'flex'
-                }`}
+                className={`fixed bottom-4 right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-red-800/60 bg-[#b91c1c] text-white shadow-lg transition hover:bg-[#991b1b] sm:bottom-6 sm:right-6 sm:h-14 sm:w-14 ${isOpen ? 'hidden sm:flex' : 'flex'
+                    }`}
                 aria-label="Mở Trợ lý FitStation"
             >
                 {isOpen ? (
