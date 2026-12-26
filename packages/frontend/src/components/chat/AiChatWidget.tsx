@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
+    Bot,
     Database,
-    Dumbbell,
     Loader2,
     Maximize2,
     MessageSquareText,
@@ -227,28 +227,28 @@ export const AiChatWidget: React.FC = () => {
     };
 
     const panelSizeClasses = isExpanded
-        ? 'sm:w-[min(680px,calc(100vw-3rem))] sm:h-[min(82dvh,calc(100dvh-7.5rem))]'
-        : 'sm:w-[390px] md:w-[420px] xl:w-[450px] sm:h-[min(580px,calc(100dvh-7.5rem))] lg:h-[min(640px,calc(100dvh-7.5rem))] xl:h-[min(680px,calc(100dvh-7.5rem))]';
+        ? 'sm:w-[min(680px,calc(100vw-3rem))] sm:h-[min(85dvh,calc(100dvh-5.5rem))]'
+        : 'sm:w-[390px] md:w-[420px] xl:w-[450px] sm:h-[min(600px,calc(100dvh-5.5rem))] lg:h-[min(650px,calc(100dvh-5.5rem))] xl:h-[min(700px,calc(100dvh-5.5rem))]';
 
     return (
         <>
-            {/* Cửa sổ Chat — Fullscreen trên mobile (<640px), popup responsive từ tablet/laptop/PC */}
+            {/* Cửa sổ Chat — Fullscreen trên mobile (<640px), popup sát góc phải dưới từ tablet/laptop/PC */}
             {isOpen && (
                 <div
-                    className={`fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#111215] shadow-2xl transition-all duration-200 sm:inset-auto sm:bottom-24 sm:right-6 sm:rounded-2xl sm:border sm:border-zinc-800 ${panelSizeClasses}`}
+                    className={`fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#111215] shadow-2xl transition-all duration-200 sm:inset-auto sm:bottom-6 sm:right-6 sm:rounded-2xl sm:border sm:border-zinc-800 ${panelSizeClasses}`}
                 >
                     {/* Header */}
                     <div className="flex shrink-0 items-center justify-between border-b border-zinc-800 bg-[#18191d] px-4 py-3">
                         <div className="flex min-w-0 items-center gap-2.5">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 text-zinc-100">
-                                <Dumbbell className="h-4 w-4" />
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 text-red-500">
+                                <Bot className="h-5 w-5" />
                             </div>
                             <div className="min-w-0">
                                 <div className="flex items-center gap-2">
                                     <h3 className="truncate text-sm font-semibold text-zinc-100">
                                         Trợ lý FitStation
                                     </h3>
-                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-300">
+                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-md  px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-300">
                                         <span className="h-1.5 w-1.5 rounded-full bg-[#b91c1c]" />
                                         {ROLE_LABELS[userRole]}
                                     </span>
@@ -305,8 +305,8 @@ export const AiChatWidget: React.FC = () => {
 
                         {!isLoadingHistory && messages.length === 0 && (
                             <div className="flex h-full flex-col items-center justify-center px-2 text-center">
-                                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-zinc-700 bg-zinc-800/80 text-zinc-200">
-                                    <Dumbbell className="h-5 w-5" />
+                                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-zinc-700 bg-zinc-800/80 text-red-500">
+                                    <Bot className="h-6 w-6" />
                                 </div>
                                 <p className="text-sm font-semibold text-zinc-100">
                                     Xin chào{currentUser.fullName ? `, ${currentUser.fullName}` : ''}
@@ -443,19 +443,16 @@ export const AiChatWidget: React.FC = () => {
                 </div>
             )}
 
-            {/* Nút bong bóng mở chat — tông đỏ đậm lì khỏe khoắn, ẩn khi đang mở fullscreen trên mobile */}
-            <button
-                onClick={() => setIsOpen((prev) => !prev)}
-                className={`fixed bottom-4 right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-red-800/60 bg-[#b91c1c] text-white shadow-lg transition hover:bg-[#991b1b] sm:bottom-6 sm:right-6 sm:h-14 sm:w-14 ${isOpen ? 'hidden sm:flex' : 'flex'
-                    }`}
-                aria-label="Mở Trợ lý FitStation"
-            >
-                {isOpen ? (
-                    <X className="h-5 w-5 sm:h-6 sm:w-6" />
-                ) : (
+            {/* Nút bong bóng mở chat — ẩn hoàn toàn khi đang mở khung chat, hiện lại khi đóng */}
+            {!isOpen && (
+                <button
+                    onClick={() => setIsOpen(true)}
+                    className="fixed bottom-4 right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-red-800/60 bg-[#b91c1c] text-white shadow-lg transition hover:bg-[#991b1b] sm:bottom-6 sm:right-6 sm:h-14 sm:w-14"
+                    aria-label="Mở Trợ lý FitStation"
+                >
                     <MessageSquareText className="h-5 w-5 sm:h-6 sm:w-6" />
-                )}
-            </button>
+                </button>
+            )}
         </>
     );
 };
