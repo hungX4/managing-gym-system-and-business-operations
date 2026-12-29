@@ -211,9 +211,13 @@ export const AiChatWidget: React.FC = () => {
             ]);
         } catch (error: any) {
             setMessages((prev) => prev.filter((m) => m.messageId !== tempId));
-            const errMsg =
-                error?.response?.data?.message || 'Trợ lý AI đang bận, vui lòng thử lại sau.';
-            toast.error(errMsg);
+            if (error?.response?.status === 429) {
+                if (!customText) setInput(text);
+                toast.error('Bạn đang gửi tin nhắn quá nhanh, vui lòng đợi 1 phút rồi thử lại.');
+            } else {
+                const errMsg = error?.response?.data?.message || 'Trợ lý AI đang bận, vui lòng thử lại sau.';
+                toast.error(errMsg);
+            }
         } finally {
             setIsSending(false);
         }
