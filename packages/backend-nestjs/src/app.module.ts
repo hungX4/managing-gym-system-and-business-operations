@@ -19,6 +19,7 @@ import { OnlinePaymentModule } from './modules/online-payment/online-payment.mod
 import { PostsModule } from './modules/posts/posts.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { AiChatModule } from './modules/ai-chat/ai-chat.module';
+import { ThrottlerModule } from '@nestjs/throttler';
 @Module({
   imports: [
     // chỉ định đường dẫn tới file .env của Express cũ
@@ -29,6 +30,14 @@ import { AiChatModule } from './modules/ai-chat/ai-chat.module';
         path.resolve(__dirname, '../../backend/.env')
       ],
     }),
+    //import throttler module for api rate limit
+    ThrottlerModule.forRoot([
+      {
+        name: 'default',
+        ttl: 60000,
+        limit: 10
+      }
+    ]),
     ScheduleModule.forRoot(),
     TypeOrmModule.forRootAsync({
 

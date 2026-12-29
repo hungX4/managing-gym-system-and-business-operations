@@ -5,12 +5,13 @@ import { CurrentUser } from 'src/modules/user/decorator/user.decorator';
 import { AiChatService } from './ai-chat.service';
 import { SendAiMessageDto } from './dto/send-message.dto';
 import { GetAiHistoryQueryDto } from './dto/get-history-query.dto';
+import { UserThrottlerGuard } from 'src/common/guards/user.throttler.guard';
 
 @Controller('ai-chat')
 @UseGuards(JwtAuthGuard)
 export class AiChatController {
     constructor(private readonly aiChatService: AiChatService) { }
-
+    @UseGuards(UserThrottlerGuard)
     @Post('send')
     async sendMessage(
         @CurrentUser('sub') userId: string,
