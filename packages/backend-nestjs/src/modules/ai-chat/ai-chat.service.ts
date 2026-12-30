@@ -17,6 +17,7 @@ import { GetAiHistoryQueryDto } from './dto/get-history-query.dto';
 import { getSystemPromptByRole } from './prompts/role-system-prompts';
 import { getToolDeclarationsForRole } from './tools/ai-tools.registry';
 import { AiToolsExecutor } from './tools/ai-tools.executor';
+import { title } from 'process';
 
 @Injectable()
 export class AiChatService {
@@ -168,9 +169,28 @@ export class AiChatService {
             }),
         );
 
+        const isDefaultTitle = !conversation.title
+            || conversation.title === 'Trợ lý AI Gym'
+            || conversation.title === 'Cuộc trò chuyện mới';
+
+        let nextTitle: string | undefined;
+
+        if (isDefaultTitle) {
+            nextTitle = userMessage.content.length > 50 ?
+                `${userMessage.content.slice(0, 50)}...` : userMessage.content;
+        }
+
+        const udpatePayload: Partial<Conversation> = {
+            updatedAt: new Date()
+        }
+
+        if (nextTitle) {
+            udpatePayload.title = nextTitle;
+        }
+
         await this.conversationRepo.update(
             { conversationId: conversation.conversationId },
-            { updatedAt: new Date() },
+            udpatePayload,
         );
 
         return {
@@ -188,6 +208,7 @@ export class AiChatService {
                 metadata: assistantMessage.metadata ?? null,
                 createdAt: assistantMessage.createdAt,
             },
+            conversationTitle: nextTitle ?? conversation.title
         };
     }
 
@@ -303,5 +324,47 @@ export class AiChatService {
         }
 
         return defaultConversation;
+    }
+
+    async listConversation(userId: string) {
+        return await this.conversationRepo.find({
+            where: { ownerId: userId, type: ConversationType.AI_ASSISTANT },
+            order: { updatedAt: 'DESC' },
+            take: 20,
+            select: ['conversationId', 'title', 'createdAt', 'updatedAt']
+        })
+    }
+
+    async createConversation(userId: string) {
+        const created = await this.conversationRepo.save(
+            this.conversationRepo.create({
+                type: ConversationType.AI_ASSISTANT,
+                ownerId: userId,
+                peerId: null,
+                title: 'Cuộc trò chuyện mới'
+            }),
+        );
+
+        return {
+            conversationId: created.conversationId,
+            title: created.title,
+            createdAt: created.createdAt,
+            updatedAt: created.updatedAt
+        };
+    }
+
+    async deleteConversation(userId: string, conversationId: number) {
+        const conv = await this.conversationRepo.findOne({
+            where: { conversationId, type: ConversationType.AI_ASSISTANT },
+        });
+
+        if (!conv) throw new NotFoundException('CONVERSATION_NOT_FOUND');
+
+        if (String(conv.ownerId) !== String(userId)) {
+            throw new ForbiddenException('FORBIDDEN_CONVERSATION_ACCESS')
+        };
+
+        await this.conversationRepo.remove(conv);
+        return { deleted: true, conversationId }
     }
 }

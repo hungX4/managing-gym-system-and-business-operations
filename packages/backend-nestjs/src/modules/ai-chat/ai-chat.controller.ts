@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { Role } from '@gym/shared';
 import { JwtAuthGuard } from 'src/modules/auth/guards/jwt-auth.guard';
 import { CurrentUser } from 'src/modules/user/decorator/user.decorator';
@@ -27,5 +27,22 @@ export class AiChatController {
         @Query() query: GetAiHistoryQueryDto,
     ) {
         return await this.aiChatService.getHistory(userId, query);
+    }
+
+    @Get('conversations')
+    async listConversation(@CurrentUser('sub') userId: string) {
+        return await this.aiChatService.listConversation(userId);
+    }
+
+    @Post('conversations')
+    async createConversation(@CurrentUser('sub') userId: string) {
+        return await this.aiChatService.createConversation(userId);
+    }
+
+    @Delete('conversations/:id')
+    async deleteConversation(
+        @CurrentUser('sub') userId: string,
+        @Param('id', ParseIntPipe) conversationId: number) {
+        return await this.aiChatService.deleteConversation(userId, conversationId);
     }
 }
