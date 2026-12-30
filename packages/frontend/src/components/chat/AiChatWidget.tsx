@@ -1,18 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
+    Bot,
     Database,
-    Dumbbell,
+    History,
     Loader2,
     Maximize2,
     MessageSquareText,
     Minimize2,
+    Plus,
     SendHorizontal,
+    Trash2,
     X,
 } from 'lucide-react';
 import { MessageSenderType, Role } from '@gym/shared';
 import toast from 'react-hot-toast';
-import { aiChatApi, type AiChatMessage } from '../../api/ai-chat/aiChat.api';
+import { aiChatApi, type AiChatMessage, type AiConversation } from '../../api/ai-chat/aiChat.api';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 interface StoredUser {
     userId?: string | number;
@@ -63,6 +68,72 @@ const TOOL_LABELS: Record<string, string> = {
     getMonthlyRevenue: 'Doanh thu tháng',
 };
 
+const REMARK_PLUGINS = [remarkGfm];
+
+const MARKDOWN_COMPONENTS = {
+    p: ({ children }: any) => <p className="mb-2 last:mb-0">{children}</p>,
+    ul: ({ children }: any) => <ul className="mb-2 list-disc space-y-1 pl-5 last:mb-0">{children}</ul>,
+    ol: ({ children }: any) => <ol className="mb-2 list-decimal space-y-1 pl-5 last:mb-0">{children}</ol>,
+    strong: ({ children }: any) => <strong className="font-semibold text-white">{children}</strong>,
+    table: ({ children }: any) => (
+        <div className="my-2 overflow-x-auto rounded-lg border border-zinc-700">
+            <table className="w-full border-collapse text-left text-xs">{children}</table>
+        </div>
+    ),
+    th: ({ children }: any) => (
+        <th className="border-b border-zinc-700 bg-zinc-800/80 px-2.5 py-1.5 font-semibold text-zinc-100">
+            {children}
+        </th>
+    ),
+    td: ({ children }: any) => (
+        <td className="border-b border-zinc-800 px-2.5 py-1.5 text-zinc-300">{children}</td>
+    ),
+    code: ({ children }: any) => (
+        <code className="rounded bg-zinc-800 px-1 py-0.5 text-xs text-zinc-100">{children}</code>
+    ),
+};
+
+const MessageBubble = React.memo(({ msg }: { msg: AiChatMessage }) => {
+    const isUser = msg.senderType === MessageSenderType.USER;
+    const toolsUsed = msg.metadata?.toolsUsed ?? [];
+
+    return (
+        <div className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
+            <div
+                className={`max-w-[88%] break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[85%] ${isUser
+                    ? 'whitespace-pre-wrap rounded-br-sm bg-[#991b1b] text-zinc-50'
+                    : 'rounded-bl-sm border border-zinc-800 bg-[#1a1b20] text-zinc-200'
+                    }`}
+            >
+                {isUser ? (
+                    msg.content
+                ) : (
+                    <ReactMarkdown
+                        remarkPlugins={REMARK_PLUGINS}
+                        components={MARKDOWN_COMPONENTS}
+                    >
+                        {msg.content}
+                    </ReactMarkdown>
+                )}
+            </div>
+
+            {!isUser && toolsUsed.length > 0 && (
+                <div className="mt-1 flex flex-wrap items-center gap-1">
+                    <Database className="h-3 w-3 text-zinc-500" />
+                    {toolsUsed.map((tool) => (
+                        <span
+                            key={tool}
+                            className="rounded border border-zinc-800 bg-[#18191d] px-1.5 py-0.5 text-[10px] text-zinc-400"
+                        >
+                            {TOOL_LABELS[tool] ?? tool}
+                        </span>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+});
+
 function readCurrentUser(): StoredUser | null {
     const token = localStorage.getItem('accessToken');
     const raw = localStorage.getItem('userData');
@@ -86,8 +157,13 @@ export const AiChatWidget: React.FC = () => {
     const [totalPages, setTotalPages] = useState(0);
     const [hasLoadedHistory, setHasLoadedHistory] = useState(false);
 
+    const [conversations, setConversations] = useState<AiConversation[]>([]);
+    const [showHistoryPanel, setShowHistoryPanel] = useState(false);
+    const [isLoadingConversations, setIsLoadingConversations] = useState(false);
+
     const [isLoadingHistory, setIsLoadingHistory] = useState(false);
     const [isSending, setIsSending] = useState(false);
+    const [activeToolName, setActiveToolName] = useState<string | null>(null);
     const [input, setInput] = useState('');
 
     const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -104,6 +180,8 @@ export const AiChatWidget: React.FC = () => {
                 setHasLoadedHistory(false);
                 setPage(1);
                 setTotalPages(0);
+                setConversations([]);
+                setShowHistoryPanel(false);
                 setIsOpen(false);
             }
             return nextUser;
@@ -183,13 +261,79 @@ export const AiChatWidget: React.FC = () => {
         }
     };
 
+    const handleToggleHistory = async () => {
+        const nextOpen = !showHistoryPanel;
+        setShowHistoryPanel(nextOpen);
+        if (nextOpen) {
+            setIsLoadingConversations(true);
+            try {
+                const list = await aiChatApi.getConversation();
+                setConversations(list);
+            } catch {
+                toast.error('Không thể tải danh sách cuộc trò chuyện.');
+            } finally {
+                setIsLoadingConversations(false);
+            }
+
+        }
+    }
+
+    const handleNewChat = async () => {
+        try {
+            const created = await aiChatApi.createConversation();
+            setConversationId(created.conversationId);
+            setMessages([]);
+            setPage(1);
+            setTotalPages(0);
+            setConversations((prev) => [created, ...prev]);
+            setShowHistoryPanel(false);
+        } catch {
+            toast.error('Không thể tạo cuộc trò chuyện mới.');
+        }
+    }
+
+    const handleSelectConversation = async (targetId: number) => {
+        setShowHistoryPanel(false);
+        if (targetId === conversationId) return;
+        setIsLoadingHistory(true);
+        try {
+            const res = await aiChatApi.getHistory({ conversationId: targetId, page: 1, limit: 20 });
+            setConversationId(res.conversationId);
+            setMessages(res.messages);
+            setPage(res.meta.page);
+            setTotalPages(res.meta.totalPages);
+        } catch {
+            toast.error('Không thể tải cuộc trò chuyện này.');
+        } finally {
+            setIsLoadingHistory(false);
+        }
+    };
+
+    const handleDeleteConversation = async (e: React.MouseEvent, targetId: number) => {
+        e.stopPropagation();
+        try {
+            await aiChatApi.deleteConversation(targetId);
+            setConversations((prev) => prev.filter((c) => c.conversationId !== targetId));
+            if (conversationId === targetId) {
+                setConversationId(null);
+                setMessages([]);
+                setPage(1);
+                setTotalPages(0);
+            }
+            toast.success('Đã xóa cuộc trò chuyện.');
+        } catch {
+            toast.error('Không thể xóa cuộc trò chuyện.');
+        }
+    };
+
     const handleSend = async (customText?: string) => {
         const text = (customText ?? input).trim();
         if (!text || isSending) return;
 
-        const tempId = -Date.now();
+        const tempUserId = -Date.now();
+        const tempAiId = tempUserId - 1;
         const optimisticMsg: AiChatMessage = {
-            messageId: tempId,
+            messageId: tempUserId,
             senderType: MessageSenderType.USER,
             content: text,
             createdAt: new Date().toISOString(),
@@ -198,21 +342,91 @@ export const AiChatWidget: React.FC = () => {
         setMessages((prev) => [...prev, optimisticMsg]);
         if (!customText) setInput('');
         setIsSending(true);
+        setActiveToolName(null);
 
         try {
-            const res = await aiChatApi.sendMessage(text, conversationId ?? undefined);
-            setConversationId(res.conversationId);
-            setMessages((prev) => [
-                ...prev.filter((m) => m.messageId !== tempId),
-                res.userMessage,
-                res.assistantMessage,
-            ]);
+            let streamError: string | null = null;
+
+            await aiChatApi.sendMessageStream(text, conversationId ?? undefined, (event) => {
+                if (event.type === 'tool') {
+                    setActiveToolName(event.toolName);
+                    return;
+                }
+
+                if (event.type === 'chunk') {
+                    setActiveToolName(null);
+                    setMessages((prev) => {
+                        const exists = prev.some((m) => m.messageId === tempAiId);
+                        if (!exists) {
+                            return [
+                                ...prev,
+                                {
+                                    messageId: tempAiId,
+                                    senderType: MessageSenderType.MODEL,
+                                    content: event.text,
+                                    createdAt: new Date().toISOString(),
+                                },
+                            ];
+                        }
+                        return prev.map((m) =>
+                            m.messageId === tempAiId
+                                ? { ...m, content: m.content + event.text }
+                                : m,
+                        );
+                    });
+                    return;
+                }
+
+                if (event.type === 'done') {
+                    const res = event.payload;
+                    setConversationId(res.conversationId);
+                    if (res.conversationTitle) {
+                        setConversations((prev) =>
+                            prev.map((c) =>
+                                c.conversationId === res.conversationId
+                                    ? {
+                                          ...c,
+                                          title: res.conversationTitle ?? c.title,
+                                          updatedAt: new Date().toISOString(),
+                                      }
+                                    : c,
+                            ),
+                        );
+                    }
+                    setMessages((prev) => [
+                        ...prev.filter(
+                            (m) => m.messageId !== tempUserId && m.messageId !== tempAiId,
+                        ),
+                        res.userMessage,
+                        res.assistantMessage,
+                    ]);
+                    return;
+                }
+
+                if (event.type === 'error') {
+                    streamError = event.message;
+                }
+            });
+
+            if (streamError) {
+                throw new Error(streamError);
+            }
         } catch (error: any) {
-            setMessages((prev) => prev.filter((m) => m.messageId !== tempId));
-            const errMsg =
-                error?.response?.data?.message || 'Trợ lý AI đang bận, vui lòng thử lại sau.';
-            toast.error(errMsg);
+            setMessages((prev) =>
+                prev.filter((m) => m.messageId !== tempUserId && m.messageId !== tempAiId),
+            );
+            if (error?.response?.status === 429) {
+                if (!customText) setInput(text);
+                toast.error('Bạn đang gửi tin nhắn quá nhanh, vui lòng đợi 1 phút rồi thử lại.');
+            } else {
+                const errMsg =
+                    error?.response?.data?.message ||
+                    error?.message ||
+                    'Trợ lý AI đang bận, vui lòng thử lại sau.';
+                toast.error(errMsg);
+            }
         } finally {
+            setActiveToolName(null);
             setIsSending(false);
         }
     };
@@ -225,28 +439,28 @@ export const AiChatWidget: React.FC = () => {
     };
 
     const panelSizeClasses = isExpanded
-        ? 'sm:w-[min(680px,calc(100vw-3rem))] sm:h-[min(82dvh,calc(100dvh-7.5rem))]'
-        : 'sm:w-[390px] md:w-[420px] xl:w-[450px] sm:h-[min(580px,calc(100dvh-7.5rem))] lg:h-[min(640px,calc(100dvh-7.5rem))] xl:h-[min(680px,calc(100dvh-7.5rem))]';
+        ? 'sm:w-[min(680px,calc(100vw-3rem))] sm:h-[min(85dvh,calc(100dvh-5.5rem))]'
+        : 'sm:w-[390px] md:w-[420px] xl:w-[450px] sm:h-[min(600px,calc(100dvh-5.5rem))] lg:h-[min(650px,calc(100dvh-5.5rem))] xl:h-[min(700px,calc(100dvh-5.5rem))]';
 
     return (
         <>
-            {/* Cửa sổ Chat — Fullscreen trên mobile (<640px), popup responsive từ tablet/laptop/PC */}
+            {/* Cửa sổ Chat — Fullscreen trên mobile (<640px), popup sát góc phải dưới từ tablet/laptop/PC */}
             {isOpen && (
                 <div
-                    className={`fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#111215] shadow-2xl transition-all duration-200 sm:inset-auto sm:bottom-24 sm:right-6 sm:rounded-2xl sm:border sm:border-zinc-800 ${panelSizeClasses}`}
+                    className={`fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#111215] shadow-2xl transition-all duration-200 sm:inset-auto sm:bottom-6 sm:right-6 sm:rounded-2xl sm:border sm:border-zinc-800 ${panelSizeClasses}`}
                 >
                     {/* Header */}
                     <div className="flex shrink-0 items-center justify-between border-b border-zinc-800 bg-[#18191d] px-4 py-3">
                         <div className="flex min-w-0 items-center gap-2.5">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 text-zinc-100">
-                                <Dumbbell className="h-4 w-4" />
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 text-red-500">
+                                <Bot className="h-5 w-5" />
                             </div>
                             <div className="min-w-0">
                                 <div className="flex items-center gap-2">
                                     <h3 className="truncate text-sm font-semibold text-zinc-100">
                                         Trợ lý FitStation
                                     </h3>
-                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-300">
+                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-md  px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-300">
                                         <span className="h-1.5 w-1.5 rounded-full bg-[#b91c1c]" />
                                         {ROLE_LABELS[userRole]}
                                     </span>
@@ -257,6 +471,27 @@ export const AiChatWidget: React.FC = () => {
                             </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
+                            {/* Nút mở/đóng danh sách cuộc trò chuyện */}
+                            <button
+                                onClick={handleToggleHistory}
+                                className={`rounded-lg p-1.5 transition ${showHistoryPanel
+                                        ? 'bg-zinc-800 text-white'
+                                        : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100'
+                                    }`}
+                                aria-label="Lịch sử cuộc trò chuyện"
+                                title="Lịch sử trò chuyện"
+                            >
+                                <History className="h-4 w-4" />
+                            </button>
+                            {/* Nút tạo cuộc trò chuyện mới */}
+                            <button
+                                onClick={handleNewChat}
+                                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                                aria-label="Cuộc trò chuyện mới"
+                                title="Cuộc trò chuyện mới"
+                            >
+                                <Plus className="h-4 w-4" />
+                            </button>
                             {/* Nút phóng to / thu gọn cho màn hình từ tablet trở lên */}
                             <button
                                 onClick={() => setIsExpanded((prev) => !prev)}
@@ -280,154 +515,192 @@ export const AiChatWidget: React.FC = () => {
                         </div>
                     </div>
 
-                    {/* Danh sách tin nhắn */}
-                    <div className="custom-scrollbar flex-1 space-y-3 overflow-y-auto px-3.5 py-3 sm:px-4">
-                        {page < totalPages && (
-                            <div className="text-center">
+                    {showHistoryPanel ? (
+                        /* Panel danh sách các cuộc trò chuyện */
+                        <div className="custom-scrollbar flex-1 overflow-y-auto px-3.5 py-3 sm:px-4">
+                            <div className="mb-3 flex items-center justify-between">
+                                <span className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                                    Lịch sử trò chuyện
+                                </span>
                                 <button
-                                    onClick={handleLoadMore}
-                                    disabled={isLoadingHistory}
-                                    className="rounded-full border border-zinc-700 bg-zinc-800/80 px-3 py-1 text-xs text-zinc-300 transition hover:border-zinc-500 hover:text-white disabled:opacity-50"
+                                    onClick={handleNewChat}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-700"
                                 >
-                                    {isLoadingHistory ? 'Đang tải...' : 'Tải thêm tin nhắn cũ'}
+                                    <Plus className="h-3.5 w-3.5" />
+                                    Chat mới
                                 </button>
                             </div>
-                        )}
 
-                        {isLoadingHistory && messages.length === 0 && (
-                            <div className="flex h-full items-center justify-center text-zinc-400">
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                <span className="text-xs">Đang tải lịch sử trò chuyện...</span>
-                            </div>
-                        )}
-
-                        {!isLoadingHistory && messages.length === 0 && (
-                            <div className="flex h-full flex-col items-center justify-center px-2 text-center">
-                                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-zinc-700 bg-zinc-800/80 text-zinc-200">
-                                    <Dumbbell className="h-5 w-5" />
+                            {isLoadingConversations ? (
+                                <div className="flex h-48 items-center justify-center text-zinc-400">
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    <span className="text-xs">Đang tải danh sách...</span>
                                 </div>
-                                <p className="text-sm font-semibold text-zinc-100">
-                                    Xin chào{currentUser.fullName ? `, ${currentUser.fullName}` : ''}
-                                </p>
-                                <p className="mt-1 max-w-[280px] text-xs text-zinc-400">
-                                    Bạn có thể hỏi nhanh thông tin phòng tập hoặc chọn gợi ý bên dưới.
-                                </p>
-                                <div className="mt-4 flex w-full max-w-sm flex-col gap-2">
+                            ) : conversations.length === 0 ? (
+                                <div className="flex h-48 flex-col items-center justify-center text-center text-zinc-400">
+                                    <p className="text-xs">Chưa có cuộc trò chuyện nào.</p>
+                                </div>
+                            ) : (
+                                <div className="space-y-2">
+                                    {conversations.map((conv) => {
+                                        const isActive = conv.conversationId === conversationId;
+                                        return (
+                                            <div
+                                                key={conv.conversationId}
+                                                onClick={() => handleSelectConversation(conv.conversationId)}
+                                                className={`group flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition ${isActive
+                                                        ? 'border-red-800/70 bg-zinc-800/90 text-white'
+                                                        : 'border-zinc-800 bg-[#18191d] text-zinc-300 hover:border-zinc-700 hover:bg-zinc-800/60'
+                                                    }`}
+                                            >
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="truncate text-xs font-medium">
+                                                        {conv.title || 'Cuộc trò chuyện mới'}
+                                                    </p>
+                                                    <p className="mt-0.5 text-[10px] text-zinc-500">
+                                                        {new Date(conv.updatedAt).toLocaleString('vi-VN')}
+                                                    </p>
+                                                </div>
+                                                <button
+                                                    onClick={(e) => handleDeleteConversation(e, conv.conversationId)}
+                                                    className="shrink-0 rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-700 hover:text-red-400"
+                                                    aria-label="Xóa cuộc trò chuyện"
+                                                    title="Xóa"
+                                                >
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <>
+                            {/* Danh sách tin nhắn */}
+                            <div className="custom-scrollbar flex-1 space-y-3 overflow-y-auto px-3.5 py-3 sm:px-4">
+                                {page < totalPages && (
+                                    <div className="text-center">
+                                        <button
+                                            onClick={handleLoadMore}
+                                            disabled={isLoadingHistory}
+                                            className="rounded-full border border-zinc-700 bg-zinc-800/80 px-3 py-1 text-xs text-zinc-300 transition hover:border-zinc-500 hover:text-white disabled:opacity-50"
+                                        >
+                                            {isLoadingHistory ? 'Đang tải...' : 'Tải thêm tin nhắn cũ'}
+                                        </button>
+                                    </div>
+                                )}
+
+                                {isLoadingHistory && messages.length === 0 && (
+                                    <div className="flex h-full items-center justify-center text-zinc-400">
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        <span className="text-xs">Đang tải lịch sử trò chuyện...</span>
+                                    </div>
+                                )}
+
+                                {!isLoadingHistory && messages.length === 0 && (
+                                    <div className="flex h-full flex-col items-center justify-center px-2 text-center">
+                                        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-zinc-700 bg-zinc-800/80 text-red-500">
+                                            <Bot className="h-6 w-6" />
+                                        </div>
+                                        <p className="text-sm font-semibold text-zinc-100">
+                                            Xin chào{currentUser.fullName ? `, ${currentUser.fullName}` : ''}
+                                        </p>
+                                        <p className="mt-1 max-w-[280px] text-xs text-zinc-400">
+                                            Bạn có thể hỏi nhanh thông tin phòng tập hoặc chọn gợi ý bên dưới.
+                                        </p>
+                                        <div className="mt-4 flex w-full max-w-sm flex-col gap-2">
+                                            {quickPrompts.map((prompt) => (
+                                                <button
+                                                    key={prompt}
+                                                    onClick={() => handleSend(prompt)}
+                                                    className="rounded-xl border border-zinc-800 bg-[#18191d] px-3 py-2.5 text-left text-xs text-zinc-200 transition hover:border-zinc-600 hover:bg-zinc-800 sm:py-2"
+                                                >
+                                                    {prompt}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {messages.map((msg) => (
+                                    <MessageBubble key={msg.messageId} msg={msg} />
+                                ))}
+
+                                {isSending &&
+                                    (activeToolName ||
+                                        !messages.some(
+                                            (m) =>
+                                                m.messageId < 0 &&
+                                                m.senderType === MessageSenderType.MODEL,
+                                        )) && (
+                                        <div className="flex items-start">
+                                            <div className="flex items-center gap-2 rounded-2xl rounded-bl-sm border border-zinc-800 bg-[#1a1b20] px-3.5 py-2.5 text-xs text-zinc-400">
+                                                <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-300" />
+                                                <span>
+                                                    {activeToolName
+                                                        ? `Đang tra cứu ${TOOL_LABELS[activeToolName] ?? activeToolName}...`
+                                                        : 'Đang soạn câu trả lời...'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                <div ref={messagesEndRef} />
+                            </div>
+
+                            {/* Gợi ý nhanh khi đã có lịch sử */}
+                            {messages.length > 0 && !isSending && (
+                                <div className="no-scrollbar flex shrink-0 gap-1.5 overflow-x-auto border-t border-zinc-800/80 bg-[#141519] px-3 py-2">
                                     {quickPrompts.map((prompt) => (
                                         <button
                                             key={prompt}
                                             onClick={() => handleSend(prompt)}
-                                            className="rounded-xl border border-zinc-800 bg-[#18191d] px-3 py-2.5 text-left text-xs text-zinc-200 transition hover:border-zinc-600 hover:bg-zinc-800 sm:py-2"
+                                            className="shrink-0 rounded-full border border-zinc-800 bg-[#1a1b20] px-2.5 py-1 text-[11px] text-zinc-300 transition hover:border-zinc-600 hover:text-white"
                                         >
                                             {prompt}
                                         </button>
                                     ))}
                                 </div>
-                            </div>
-                        )}
+                            )}
 
-                        {messages.map((msg) => {
-                            const isUser = msg.senderType === MessageSenderType.USER;
-                            const toolsUsed = msg.metadata?.toolsUsed ?? [];
-
-                            return (
-                                <div
-                                    key={msg.messageId}
-                                    className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
-                                >
-                                    <div
-                                        className={`max-w-[88%] break-words whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[85%] ${
-                                            isUser
-                                                ? 'rounded-br-sm bg-[#991b1b] text-zinc-50'
-                                                : 'rounded-bl-sm border border-zinc-800 bg-[#1a1b20] text-zinc-200'
-                                        }`}
+                            {/* Ô nhập tin nhắn (text-base trên mobile để tránh iOS tự zoom) */}
+                            <div className="shrink-0 border-t border-zinc-800 bg-[#18191d] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                                <div className="flex items-end gap-2">
+                                    <textarea
+                                        rows={1}
+                                        value={input}
+                                        onChange={(e) => setInput(e.target.value)}
+                                        onKeyDown={handleKeyDown}
+                                        placeholder="Nhập câu hỏi... (Enter để gửi)"
+                                        disabled={isSending}
+                                        className="custom-scrollbar max-h-28 min-h-[40px] flex-1 resize-none rounded-xl border border-zinc-700/80 bg-[#111215] px-3 py-2 text-base text-zinc-100 placeholder-zinc-500 outline-none transition focus:border-zinc-500 disabled:opacity-50 sm:text-sm"
+                                    />
+                                    <button
+                                        onClick={() => handleSend()}
+                                        disabled={isSending || !input.trim()}
+                                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#b91c1c] text-white transition hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-40"
+                                        aria-label="Gửi tin nhắn"
                                     >
-                                        {msg.content}
-                                    </div>
-
-                                    {!isUser && toolsUsed.length > 0 && (
-                                        <div className="mt-1 flex flex-wrap items-center gap-1">
-                                            <Database className="h-3 w-3 text-zinc-500" />
-                                            {toolsUsed.map((tool) => (
-                                                <span
-                                                    key={tool}
-                                                    className="rounded border border-zinc-800 bg-[#18191d] px-1.5 py-0.5 text-[10px] text-zinc-400"
-                                                >
-                                                    {TOOL_LABELS[tool] ?? tool}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })}
-
-                        {isSending && (
-                            <div className="flex items-start">
-                                <div className="flex items-center gap-2 rounded-2xl rounded-bl-sm border border-zinc-800 bg-[#1a1b20] px-3.5 py-2.5 text-xs text-zinc-400">
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-300" />
-                                    <span>Đang tra cứu dữ liệu...</span>
+                                        <SendHorizontal className="h-4 w-4" />
+                                    </button>
                                 </div>
                             </div>
-                        )}
-
-                        <div ref={messagesEndRef} />
-                    </div>
-
-                    {/* Gợi ý nhanh khi đã có lịch sử */}
-                    {messages.length > 0 && !isSending && (
-                        <div className="no-scrollbar flex shrink-0 gap-1.5 overflow-x-auto border-t border-zinc-800/80 bg-[#141519] px-3 py-2">
-                            {quickPrompts.map((prompt) => (
-                                <button
-                                    key={prompt}
-                                    onClick={() => handleSend(prompt)}
-                                    className="shrink-0 rounded-full border border-zinc-800 bg-[#1a1b20] px-2.5 py-1 text-[11px] text-zinc-300 transition hover:border-zinc-600 hover:text-white"
-                                >
-                                    {prompt}
-                                </button>
-                            ))}
-                        </div>
+                        </>
                     )}
-
-                    {/* Ô nhập tin nhắn (text-base trên mobile để tránh iOS tự zoom) */}
-                    <div className="shrink-0 border-t border-zinc-800 bg-[#18191d] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                        <div className="flex items-end gap-2">
-                            <textarea
-                                rows={1}
-                                value={input}
-                                onChange={(e) => setInput(e.target.value)}
-                                onKeyDown={handleKeyDown}
-                                placeholder="Nhập câu hỏi... (Enter để gửi)"
-                                disabled={isSending}
-                                className="custom-scrollbar max-h-28 min-h-[40px] flex-1 resize-none rounded-xl border border-zinc-700/80 bg-[#111215] px-3 py-2 text-base text-zinc-100 placeholder-zinc-500 outline-none transition focus:border-zinc-500 disabled:opacity-50 sm:text-sm"
-                            />
-                            <button
-                                onClick={() => handleSend()}
-                                disabled={isSending || !input.trim()}
-                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#b91c1c] text-white transition hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-40"
-                                aria-label="Gửi tin nhắn"
-                            >
-                                <SendHorizontal className="h-4 w-4" />
-                            </button>
-                        </div>
-                    </div>
                 </div>
             )}
 
-            {/* Nút bong bóng mở chat — tông đỏ đậm lì khỏe khoắn, ẩn khi đang mở fullscreen trên mobile */}
-            <button
-                onClick={() => setIsOpen((prev) => !prev)}
-                className={`fixed bottom-4 right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-red-800/60 bg-[#b91c1c] text-white shadow-lg transition hover:bg-[#991b1b] sm:bottom-6 sm:right-6 sm:h-14 sm:w-14 ${
-                    isOpen ? 'hidden sm:flex' : 'flex'
-                }`}
-                aria-label="Mở Trợ lý FitStation"
-            >
-                {isOpen ? (
-                    <X className="h-5 w-5 sm:h-6 sm:w-6" />
-                ) : (
+            {/* Nút bong bóng mở chat — ẩn hoàn toàn khi đang mở khung chat, hiện lại khi đóng */}
+            {!isOpen && (
+                <button
+                    onClick={() => setIsOpen(true)}
+                    className="fixed bottom-4 right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-red-800/60 bg-[#b91c1c] text-white shadow-lg transition hover:bg-[#991b1b] sm:bottom-6 sm:right-6 sm:h-14 sm:w-14"
+                    aria-label="Mở Trợ lý FitStation"
+                >
                     <MessageSquareText className="h-5 w-5 sm:h-6 sm:w-6" />
-                )}
-            </button>
+                </button>
+            )}
         </>
     );
 };
