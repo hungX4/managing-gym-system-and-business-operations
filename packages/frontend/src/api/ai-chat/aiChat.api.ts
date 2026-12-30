@@ -13,6 +13,7 @@ export interface AiChatMessage {
 
 export interface SendAiMessageResponse {
     conversationId: number;
+    conversationTitle?: string | null;
     userMessage: AiChatMessage;
     assistantMessage: AiChatMessage;
 }
@@ -28,6 +29,13 @@ export interface AiChatHistoryResult {
     conversationId: number | null;
     messages: AiChatMessage[];
     meta: AiChatHistoryMeta;
+}
+
+export interface AiConversation {
+    conversationId: number;
+    title: string | null;
+    createdAt: string;
+    updatedAt: string;
 }
 
 export const aiChatApi = {
@@ -61,4 +69,16 @@ export const aiChatApi = {
             },
         };
     },
+
+    getConversation: async (): Promise<AiConversation[]> => {
+        return await axiosClient.get('/ai-chat/conversations');
+    },
+
+    createConversation: async (): Promise<AiConversation> => {
+        return await axiosClient.post('/ai-chat/conversations');
+    },
+
+    deleteConversation: async (conversationId: number): Promise<{ deleted: boolean, conversationId: number }> => {
+        return await axiosClient.delete(`/ai-chat/conversations/${conversationId}`);
+    }
 };
