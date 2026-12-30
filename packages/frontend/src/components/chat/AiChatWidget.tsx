@@ -65,6 +65,72 @@ const TOOL_LABELS: Record<string, string> = {
     getMonthlyRevenue: 'Doanh thu tháng',
 };
 
+const REMARK_PLUGINS = [remarkGfm];
+
+const MARKDOWN_COMPONENTS = {
+    p: ({ children }: any) => <p className="mb-2 last:mb-0">{children}</p>,
+    ul: ({ children }: any) => <ul className="mb-2 list-disc space-y-1 pl-5 last:mb-0">{children}</ul>,
+    ol: ({ children }: any) => <ol className="mb-2 list-decimal space-y-1 pl-5 last:mb-0">{children}</ol>,
+    strong: ({ children }: any) => <strong className="font-semibold text-white">{children}</strong>,
+    table: ({ children }: any) => (
+        <div className="my-2 overflow-x-auto rounded-lg border border-zinc-700">
+            <table className="w-full border-collapse text-left text-xs">{children}</table>
+        </div>
+    ),
+    th: ({ children }: any) => (
+        <th className="border-b border-zinc-700 bg-zinc-800/80 px-2.5 py-1.5 font-semibold text-zinc-100">
+            {children}
+        </th>
+    ),
+    td: ({ children }: any) => (
+        <td className="border-b border-zinc-800 px-2.5 py-1.5 text-zinc-300">{children}</td>
+    ),
+    code: ({ children }: any) => (
+        <code className="rounded bg-zinc-800 px-1 py-0.5 text-xs text-zinc-100">{children}</code>
+    ),
+};
+
+const MessageBubble = React.memo(({ msg }: { msg: AiChatMessage }) => {
+    const isUser = msg.senderType === MessageSenderType.USER;
+    const toolsUsed = msg.metadata?.toolsUsed ?? [];
+
+    return (
+        <div className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
+            <div
+                className={`max-w-[88%] break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[85%] ${isUser
+                    ? 'whitespace-pre-wrap rounded-br-sm bg-[#991b1b] text-zinc-50'
+                    : 'rounded-bl-sm border border-zinc-800 bg-[#1a1b20] text-zinc-200'
+                    }`}
+            >
+                {isUser ? (
+                    msg.content
+                ) : (
+                    <ReactMarkdown
+                        remarkPlugins={REMARK_PLUGINS}
+                        components={MARKDOWN_COMPONENTS}
+                    >
+                        {msg.content}
+                    </ReactMarkdown>
+                )}
+            </div>
+
+            {!isUser && toolsUsed.length > 0 && (
+                <div className="mt-1 flex flex-wrap items-center gap-1">
+                    <Database className="h-3 w-3 text-zinc-500" />
+                    {toolsUsed.map((tool) => (
+                        <span
+                            key={tool}
+                            className="rounded border border-zinc-800 bg-[#18191d] px-1.5 py-0.5 text-[10px] text-zinc-400"
+                        >
+                            {TOOL_LABELS[tool] ?? tool}
+                        </span>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+});
+
 function readCurrentUser(): StoredUser | null {
     const token = localStorage.getItem('accessToken');
     const raw = localStorage.getItem('userData');
@@ -332,68 +398,9 @@ export const AiChatWidget: React.FC = () => {
                             </div>
                         )}
 
-                        {messages.map((msg) => {
-                            const isUser = msg.senderType === MessageSenderType.USER;
-                            const toolsUsed = msg.metadata?.toolsUsed ?? [];
-
-                            return (
-                                <div
-                                    key={msg.messageId}
-                                    className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
-                                >
-                                    <div
-                                        className={`max-w-[88%] break-words  rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[85%] ${isUser
-                                            ? 'whitespace-pre-wrap rounded-br-sm bg-[#991b1b] text-zinc-50'
-                                            : 'rounded-bl-sm border border-zinc-800 bg-[#1a1b20] text-zinc-200'
-                                            }`}
-                                    >
-                                        {isUser ? (msg.content) : (
-                                            <ReactMarkdown
-                                                remarkPlugins={[remarkGfm]}
-                                                components={{
-                                                    p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
-                                                    ul: ({ children }) => <ul className="mb-2 list-disc space-y-1 pl-5 last:mb-0">{children}</ul>,
-                                                    ol: ({ children }) => <ol className="mb-2 list-decimal space-y-1 pl-5 last:mb-0">{children}</ol>,
-                                                    strong: ({ children }) => <strong className="font-semibold text-white">{children}</strong>,
-                                                    table: ({ children }) => (
-                                                        <div className="my-2 overflow-x-auto rounded-lg border border-zinc-700">
-                                                            <table className="w-full border-collapse text-left text-xs">{children}</table>
-                                                        </div>
-                                                    ),
-                                                    th: ({ children }) => (
-                                                        <th className="border-b border-zinc-700 bg-zinc-800/80 px-2.5 py-1.5 font-semibold text-zinc-100">
-                                                            {children}
-                                                        </th>
-                                                    ),
-                                                    td: ({ children }) => (
-                                                        <td className="border-b border-zinc-800 px-2.5 py-1.5 text-zinc-300">{children}</td>
-                                                    ),
-                                                    code: ({ children }) => (
-                                                        <code className="rounded bg-zinc-800 px-1 py-0.5 text-xs text-zinc-100">{children}</code>
-                                                    ),
-                                                }}
-                                            >
-                                                {msg.content}
-                                            </ReactMarkdown>
-                                        )}
-                                    </div>
-
-                                    {!isUser && toolsUsed.length > 0 && (
-                                        <div className="mt-1 flex flex-wrap items-center gap-1">
-                                            <Database className="h-3 w-3 text-zinc-500" />
-                                            {toolsUsed.map((tool) => (
-                                                <span
-                                                    key={tool}
-                                                    className="rounded border border-zinc-800 bg-[#18191d] px-1.5 py-0.5 text-[10px] text-zinc-400"
-                                                >
-                                                    {TOOL_LABELS[tool] ?? tool}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })}
+                        {messages.map((msg) => (
+                            <MessageBubble key={msg.messageId} msg={msg} />
+                        ))}
 
                         {isSending && (
                             <div className="flex items-start">
