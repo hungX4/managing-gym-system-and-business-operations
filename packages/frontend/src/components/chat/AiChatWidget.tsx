@@ -163,6 +163,7 @@ export const AiChatWidget: React.FC = () => {
 
     const [isLoadingHistory, setIsLoadingHistory] = useState(false);
     const [isSending, setIsSending] = useState(false);
+    const [activeToolName, setActiveToolName] = useState<string | null>(null);
     const [input, setInput] = useState('');
 
     const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -329,9 +330,10 @@ export const AiChatWidget: React.FC = () => {
         const text = (customText ?? input).trim();
         if (!text || isSending) return;
 
-        const tempId = -Date.now();
+        const tempUserId = -Date.now();
+        const tempAiId = tempUserId - 1;
         const optimisticMsg: AiChatMessage = {
-            messageId: tempId,
+            messageId: tempUserId,
             senderType: MessageSenderType.USER,
             content: text,
             createdAt: new Date().toISOString(),
@@ -340,34 +342,91 @@ export const AiChatWidget: React.FC = () => {
         setMessages((prev) => [...prev, optimisticMsg]);
         if (!customText) setInput('');
         setIsSending(true);
+        setActiveToolName(null);
 
         try {
-            const res = await aiChatApi.sendMessage(text, conversationId ?? undefined);
-            setConversationId(res.conversationId);
-            if (res.conversationTitle) {
-                setConversations((prev) =>
-                    prev.map((c) =>
-                        c.conversationId === res.conversationId
-                            ? { ...c, title: res.conversationTitle ?? c.title, updatedAt: new Date().toISOString() }
-                            : c,
-                    ),
-                );
+            let streamError: string | null = null;
+
+            await aiChatApi.sendMessageStream(text, conversationId ?? undefined, (event) => {
+                if (event.type === 'tool') {
+                    setActiveToolName(event.toolName);
+                    return;
+                }
+
+                if (event.type === 'chunk') {
+                    setActiveToolName(null);
+                    setMessages((prev) => {
+                        const exists = prev.some((m) => m.messageId === tempAiId);
+                        if (!exists) {
+                            return [
+                                ...prev,
+                                {
+                                    messageId: tempAiId,
+                                    senderType: MessageSenderType.MODEL,
+                                    content: event.text,
+                                    createdAt: new Date().toISOString(),
+                                },
+                            ];
+                        }
+                        return prev.map((m) =>
+                            m.messageId === tempAiId
+                                ? { ...m, content: m.content + event.text }
+                                : m,
+                        );
+                    });
+                    return;
+                }
+
+                if (event.type === 'done') {
+                    const res = event.payload;
+                    setConversationId(res.conversationId);
+                    if (res.conversationTitle) {
+                        setConversations((prev) =>
+                            prev.map((c) =>
+                                c.conversationId === res.conversationId
+                                    ? {
+                                          ...c,
+                                          title: res.conversationTitle ?? c.title,
+                                          updatedAt: new Date().toISOString(),
+                                      }
+                                    : c,
+                            ),
+                        );
+                    }
+                    setMessages((prev) => [
+                        ...prev.filter(
+                            (m) => m.messageId !== tempUserId && m.messageId !== tempAiId,
+                        ),
+                        res.userMessage,
+                        res.assistantMessage,
+                    ]);
+                    return;
+                }
+
+                if (event.type === 'error') {
+                    streamError = event.message;
+                }
+            });
+
+            if (streamError) {
+                throw new Error(streamError);
             }
-            setMessages((prev) => [
-                ...prev.filter((m) => m.messageId !== tempId),
-                res.userMessage,
-                res.assistantMessage,
-            ]);
         } catch (error: any) {
-            setMessages((prev) => prev.filter((m) => m.messageId !== tempId));
+            setMessages((prev) =>
+                prev.filter((m) => m.messageId !== tempUserId && m.messageId !== tempAiId),
+            );
             if (error?.response?.status === 429) {
                 if (!customText) setInput(text);
                 toast.error('Bạn đang gửi tin nhắn quá nhanh, vui lòng đợi 1 phút rồi thử lại.');
             } else {
-                const errMsg = error?.response?.data?.message || 'Trợ lý AI đang bận, vui lòng thử lại sau.';
+                const errMsg =
+                    error?.response?.data?.message ||
+                    error?.message ||
+                    'Trợ lý AI đang bận, vui lòng thử lại sau.';
                 toast.error(errMsg);
             }
         } finally {
+            setActiveToolName(null);
             setIsSending(false);
         }
     };
@@ -568,14 +627,24 @@ export const AiChatWidget: React.FC = () => {
                                     <MessageBubble key={msg.messageId} msg={msg} />
                                 ))}
 
-                                {isSending && (
-                                    <div className="flex items-start">
-                                        <div className="flex items-center gap-2 rounded-2xl rounded-bl-sm border border-zinc-800 bg-[#1a1b20] px-3.5 py-2.5 text-xs text-zinc-400">
-                                            <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-300" />
-                                            <span>Đang tra cứu dữ liệu...</span>
+                                {isSending &&
+                                    (activeToolName ||
+                                        !messages.some(
+                                            (m) =>
+                                                m.messageId < 0 &&
+                                                m.senderType === MessageSenderType.MODEL,
+                                        )) && (
+                                        <div className="flex items-start">
+                                            <div className="flex items-center gap-2 rounded-2xl rounded-bl-sm border border-zinc-800 bg-[#1a1b20] px-3.5 py-2.5 text-xs text-zinc-400">
+                                                <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-300" />
+                                                <span>
+                                                    {activeToolName
+                                                        ? `Đang tra cứu ${TOOL_LABELS[activeToolName] ?? activeToolName}...`
+                                                        : 'Đang soạn câu trả lời...'}
+                                                </span>
+                                            </div>
                                         </div>
-                                    </div>
-                                )}
+                                    )}
 
                                 <div ref={messagesEndRef} />
                             </div>
