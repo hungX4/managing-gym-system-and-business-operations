@@ -17,7 +17,12 @@ import { GetAiHistoryQueryDto } from './dto/get-history-query.dto';
 import { getSystemPromptByRole } from './prompts/role-system-prompts';
 import { getToolDeclarationsForRole } from './tools/ai-tools.registry';
 import { AiToolsExecutor } from './tools/ai-tools.executor';
-import { title } from 'process';
+
+export type AiStreamEvent =
+    | { type: 'tool'; toolName: string }
+    | { type: 'chunk'; text: string }
+    | { type: 'done'; payload: Record<string, any> }
+    | { type: 'error'; message: string };
 
 @Injectable()
 export class AiChatService {
@@ -366,5 +371,188 @@ export class AiChatService {
 
         await this.conversationRepo.remove(conv);
         return { deleted: true, conversationId }
+    }
+
+    async sendMessageStream(
+        userId: string,
+        userRole: Role,
+        dto: SendAiMessageDto,
+        onEvent: (event: AiStreamEvent) => void,
+    ) {
+        if (!this.ai) {
+            throw new InternalServerErrorException('GEMINI_API_KEY_MISSING');
+        }
+
+        const conversation = await this.resolveAiConversation(userId, dto.conversationId);
+        const recentMessages = await this.messageRepo.find({
+            where: { conversationId: conversation.conversationId },
+            order: { createdAt: 'DESC', messageId: 'DESC' },
+            take: this.CONTEXT_MESSAGE_LIMIT,
+        });
+
+        const contents: Content[] = recentMessages.reverse().map((msg) => ({
+            role: msg.senderType === MessageSenderType.USER ? 'user' : 'model',
+            parts: [{ text: msg.content }],
+        }));
+
+        const userMessage = await this.messageRepo.save(
+            this.messageRepo.create({
+                conversationId: conversation.conversationId,
+                senderType: MessageSenderType.USER,
+                senderId: userId,
+                content: dto.message.trim(),
+            }),
+        );
+
+        contents.push({
+            role: 'user',
+            parts: [{ text: userMessage.content }],
+        });
+
+        const roleToolDeclarations = getToolDeclarationsForRole(userRole);
+        const systemInstruction = getSystemPromptByRole(userRole);
+        const toolsUsed = new Set<string>();
+        let replyText = '';
+
+        try {
+            for (let round = 0; round < this.MAX_TOOL_ROUNDS; round++) {
+                const stream = await this.ai.models.generateContentStream({
+                    model: this.modelName,
+                    contents,
+                    config: {
+                        systemInstruction,
+                        tools:
+                            roleToolDeclarations.length > 0
+                                ? [{ functionDeclarations: roleToolDeclarations }]
+                                : undefined,
+                    },
+                });
+
+                const collectedCalls: any[] = [];
+                let modelContent: Content | undefined;
+
+                for await (const chunk of stream) {
+                    if (chunk.text) {
+                        replyText += chunk.text;
+                        onEvent({ type: 'chunk', text: chunk.text });
+                    }
+                    if (chunk.functionCalls && chunk.functionCalls.length > 0) {
+                        collectedCalls.push(...chunk.functionCalls);
+                        if (chunk.candidates?.[0]?.content) {
+                            modelContent = chunk.candidates[0].content;
+                        }
+                    }
+                }
+
+                if (collectedCalls.length === 0) {
+                    break;
+                }
+
+                contents.push(
+                    modelContent ?? {
+                        role: 'model',
+                        parts: collectedCalls.map((call) => ({
+                            functionCall: {
+                                id: call.id,
+                                name: call.name,
+                                args: call.args,
+                            },
+                        })),
+                    },
+                );
+
+                const responseParts: Part[] = [];
+                for (const call of collectedCalls) {
+                    const toolName = call.name ?? '';
+                    toolsUsed.add(toolName);
+                    onEvent({ type: 'tool', toolName });
+
+                    const result = await this.toolsExecutor.execute(
+                        toolName,
+                        call.args as Record<string, any> | undefined,
+                        { userId, userRole },
+                    );
+
+                    responseParts.push({
+                        functionResponse: {
+                            id: call.id,
+                            name: toolName,
+                            response: { result },
+                        },
+                    });
+                }
+
+                contents.push({
+                    role: 'user',
+                    parts: responseParts,
+                });
+            }
+
+            if (!replyText.trim()) {
+                replyText =
+                    'Xin lỗi, hiện tôi chưa thể tổng hợp câu trả lời. Bạn vui lòng thử lại sau.';
+                onEvent({ type: 'chunk', text: replyText });
+            }
+        } catch (error) {
+            this.logger.error('Lỗi khi gọi Gemini API Stream / Function Calling', error);
+            throw new InternalServerErrorException('AI_SERVICE_UNAVAILABLE');
+        }
+
+        // Lưu phản hồi của AI và cập nhật auto-title
+        const metadata = toolsUsed.size > 0 ? { toolsUsed: Array.from(toolsUsed) } : null;
+
+        const assistantMessage = await this.messageRepo.save(
+            this.messageRepo.create({
+                conversationId: conversation.conversationId,
+                senderType: MessageSenderType.MODEL,
+                senderId: null,
+                content: replyText,
+                metadata,
+            }),
+        );
+
+        const isDefaultTitle =
+            !conversation.title ||
+            conversation.title === 'Trợ lý AI Gym' ||
+            conversation.title === 'Cuộc trò chuyện mới';
+
+        let nextTitle: string | undefined;
+        if (isDefaultTitle) {
+            nextTitle =
+                userMessage.content.length > 50
+                    ? `${userMessage.content.slice(0, 50)}...`
+                    : userMessage.content;
+        }
+
+        const updatePayload: Partial<Conversation> = { updatedAt: new Date() };
+        if (nextTitle) {
+            updatePayload.title = nextTitle;
+        }
+
+        await this.conversationRepo.update(
+            { conversationId: conversation.conversationId },
+            updatePayload,
+        );
+
+        onEvent({
+            type: 'done',
+            payload: {
+                conversationId: conversation.conversationId,
+                conversationTitle: nextTitle ?? conversation.title,
+                userMessage: {
+                    messageId: userMessage.messageId,
+                    senderType: userMessage.senderType,
+                    content: userMessage.content,
+                    createdAt: userMessage.createdAt,
+                },
+                assistantMessage: {
+                    messageId: assistantMessage.messageId,
+                    senderType: assistantMessage.senderType,
+                    content: assistantMessage.content,
+                    metadata: assistantMessage.metadata ?? null,
+                    createdAt: assistantMessage.createdAt,
+                },
+            },
+        });
     }
 }
