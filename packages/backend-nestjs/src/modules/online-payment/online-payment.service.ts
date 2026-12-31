@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, InternalServerErrorException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThan, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { format } from 'date-fns';
@@ -55,6 +55,9 @@ export class OnlinePaymentService {
             status: MemberSubscriptionStatus.PENDING,
         });
         const savedSub = await this.subRepo.save(newSub);
+        this.logger.log(
+            `[CreatePayment] Tạo đơn PENDING #${savedSub.subscriptionId} | user=${userId} | pkg=${pkg.packageId} (${pkg.name}) | amount=${pkg.price}`,
+        );
 
         // 4. Cấu hình tham số VNPAY
         const date = new Date();
@@ -64,7 +67,6 @@ export class OnlinePaymentService {
             'yyyyMMddHHmmss',
         );
         const tmnCode = this.configService.get<string>('VNP_TMN_CODE');
-        console.log('TMN CODE ĐANG GỬI:', tmnCode);
         const secretKey = this.configService.get<string>('VNP_HASH_SECRET');
         const vnpUrl = this.configService.get<string>(
             'VNP_URL',
@@ -115,28 +117,41 @@ export class OnlinePaymentService {
         // 1. Kiểm tra chữ ký
         const signed = this.calculateHash(params);
         if (secureHash !== signed) {
+            this.logger.warn(
+                `[IPN] Sai chữ ký (97) | txnRef=${params['vnp_TxnRef']} | responseCode=${params['vnp_ResponseCode']}`,
+            );
             return { RspCode: '97', Message: 'Invalid Checksum' };
         }
 
         // 2. Kiểm tra đơn hàng trong DB
         const subId = Number(params['vnp_TxnRef']);
         if (isNaN(subId)) {
+            this.logger.warn(`[IPN] Mã đơn không hợp lệ (01) | txnRef=${params['vnp_TxnRef']}`);
             return { RspCode: '01', Message: 'Order not found' };
         }
 
         const sub = await this.subRepo.findOne({ where: { subscriptionId: subId } });
 
-        if (!sub) return { RspCode: '01', Message: 'Order not found' };
+        if (!sub) {
+            this.logger.warn(`[IPN] Không tìm thấy đơn #${subId} trong DB (01)`);
+            return { RspCode: '01', Message: 'Order not found' };
+        }
 
         // 3. Kiểm tra số tiền thanh toán (VNPAY gửi đơn vị * 100)
         const vnpAmount = Number(params['vnp_Amount']);
         const expectedAmount = Math.round(Number(sub.actualPaid) * 100);
         if (isNaN(vnpAmount) || vnpAmount !== expectedAmount) {
+            this.logger.warn(
+                `[IPN] Sai số tiền (04) | subId=${subId} | vnpAmount=${vnpAmount} | expected=${expectedAmount}`,
+            );
             return { RspCode: '04', Message: 'Invalid amount' };
         }
 
         // 4. Kiểm tra trạng thái đơn hàng
         if (sub.status !== MemberSubscriptionStatus.PENDING) {
+            this.logger.warn(
+                `[IPN] Đơn #${subId} đã được xử lý trước đó (02) | currentStatus=${sub.status} | vnp_ResponseCode=${params['vnp_ResponseCode']}`,
+            );
             return { RspCode: '02', Message: 'Order already confirmed' };
         }
 
@@ -146,32 +161,36 @@ export class OnlinePaymentService {
                 { subscriptionId: subId },
                 { status: MemberSubscriptionStatus.ACTIVE }
             );
+            this.logger.log(`[IPN] Kích hoạt thành công đơn #${subId} -> ACTIVE`);
             return { RspCode: '00', Message: 'Success' };
         } else {
             await this.subRepo.update(
                 { subscriptionId: subId },
                 { status: MemberSubscriptionStatus.CANCELLED }
             );
+            this.logger.warn(
+                `[IPN] Thanh toán thất bại/hủy đơn #${subId} -> CANCELLED | vnp_ResponseCode=${params['vnp_ResponseCode']}`,
+            );
             return { RspCode: '00', Message: 'Confirm Success' };
         }
     }
 
-    // Tự động hủy các đơn PENDING treo quá 20 phút (lớn hơn vnp_ExpireDate 15p để tránh race condition với IPN)
+    // Tự động hủy các đơn PENDING treo quá 20 phút (dùng trực tiếp NOW() của MySQL để tránh lệch timezone UTC/+07:00)
     @Cron(CronExpression.EVERY_5_MINUTES)
     async cancelExpiredPendingSubscriptions() {
-        const expiredBefore = new Date(Date.now() - this.PENDING_TIMEOUT_MINUTES * 60 * 1000);
-
-        const result = await this.subRepo.update(
-            {
-                status: MemberSubscriptionStatus.PENDING,
-                createdAt: LessThan(expiredBefore),
-            },
-            { status: MemberSubscriptionStatus.CANCELLED },
-        );
+        const result = await this.subRepo
+            .createQueryBuilder()
+            .update(MemberSubscription)
+            .set({ status: MemberSubscriptionStatus.CANCELLED })
+            .where('status = :status', { status: MemberSubscriptionStatus.PENDING })
+            .andWhere('created_at < DATE_SUB(NOW(), INTERVAL :minutes MINUTE)', {
+                minutes: this.PENDING_TIMEOUT_MINUTES,
+            })
+            .execute();
 
         if (result.affected && result.affected > 0) {
             this.logger.log(
-                `Đã tự động chuyển ${result.affected} giao dịch PENDING quá ${this.PENDING_TIMEOUT_MINUTES} phút sang CANCELLED.`,
+                `[Cron] Đã tự động chuyển ${result.affected} giao dịch PENDING quá ${this.PENDING_TIMEOUT_MINUTES} phút sang CANCELLED.`,
             );
         }
     }
