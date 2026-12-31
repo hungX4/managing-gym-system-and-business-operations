@@ -23,14 +23,15 @@ import { GetPtMessagesQueryDto } from './dto/get-pt-messages-query.dto';
 export class PtChatController {
     constructor(private readonly ptChatService: PtChatService) { }
 
-    // Hội viên mở (hoặc lấy lại) phòng chat 1-1 với một HLV
+    // Hội viên mở phòng với HLV (coachId) hoặc HLV mở phòng với Hội viên (memberId)
     @Post('conversations')
-    @Roles(Role.MEMBER)
+    @Roles(Role.MEMBER, Role.COACH)
     async openConversation(
-        @CurrentUser('sub') memberId: string,
+        @CurrentUser('sub') userId: string,
+        @CurrentUser('roles') userRole: Role,
         @Body() dto: CreatePtConversationDto,
     ) {
-        return await this.ptChatService.openConversation(memberId, dto.coachId);
+        return await this.ptChatService.openConversation(userId, userRole, dto);
     }
 
     // Lấy danh sách phòng chat PT–Member của chính mình (Member hoặc Coach)

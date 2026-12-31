@@ -1,9 +1,14 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsOptional, IsString } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CreatePtConversationDto {
+    @IsOptional()
     @Type(() => String)
     @IsString()
-    @IsNotEmpty({ message: 'Vui lòng chọn huấn luyện viên.' })
-    coachId!: string;
+    coachId?: string;
+
+    @IsOptional()
+    @Type(() => String)
+    @IsString()
+    memberId?: string;
 }

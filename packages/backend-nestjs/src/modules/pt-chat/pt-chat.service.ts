@@ -25,24 +25,52 @@ export class PtChatService {
         private readonly userRepo: Repository<User>,
     ) { }
 
-    async openConversation(memberId: string, coachId: string) {
-        if (String(memberId) === String(coachId)) {
-            throw new BadRequestException('CANNOT_CHAT_WITH_YOURSELF');
+    async openConversation(
+        currentUserId: string,
+        currentUserRole: Role,
+        dto: { coachId?: string; memberId?: string },
+    ) {
+        let memberId: string;
+        let coachId: string;
+        let partner: User;
+
+        if (currentUserRole === Role.MEMBER) {
+            if (!dto.coachId) {
+                throw new BadRequestException('COACH_ID_REQUIRED');
+            }
+            if (String(currentUserId) === String(dto.coachId)) {
+                throw new BadRequestException('CANNOT_CHAT_WITH_YOURSELF');
+            }
+            const coach = await this.userRepo.findOne({
+                where: { userId: dto.coachId, role: Role.COACH, status: true },
+            });
+            if (!coach) {
+                throw new NotFoundException('COACH_NOT_FOUND');
+            }
+            memberId = currentUserId;
+            coachId = dto.coachId;
+            partner = coach;
+        } else if (currentUserRole === Role.COACH) {
+            if (!dto.memberId) {
+                throw new BadRequestException('MEMBER_ID_REQUIRED');
+            }
+            if (String(currentUserId) === String(dto.memberId)) {
+                throw new BadRequestException('CANNOT_CHAT_WITH_YOURSELF');
+            }
+            const member = await this.userRepo.findOne({
+                where: { userId: dto.memberId, role: Role.MEMBER, status: true },
+            });
+            if (!member) {
+                throw new NotFoundException('MEMBER_NOT_FOUND');
+            }
+            memberId = dto.memberId;
+            coachId = currentUserId;
+            partner = member;
+        } else {
+            throw new ForbiddenException('ROLE_NOT_ALLOWED_FOR_PT_CHAT');
         }
 
-        const coach = await this.userRepo.findOne({
-            where: {
-                userId: coachId,
-                role: Role.COACH,
-                status: true,
-            },
-        });
-
-        if (!coach) {
-            throw new NotFoundException('COACH_NOT_FOUND');
-        }
-
-        // Quy ước cứng: ownerId = memberId, peerId = coachId để không bao giờ trùng phòng 1-1
+        // Quy ước cứng: luôn lưu ownerId = memberId, peerId = coachId để cả 2 chiều dùng chung 1 phòng duy nhất
         let conversation = await this.conversationRepo.findOne({
             where: {
                 type: ConversationType.PT_MEMBER,
@@ -58,7 +86,7 @@ export class PtChatService {
                     type: ConversationType.PT_MEMBER,
                     ownerId: memberId,
                     peerId: coachId,
-                    title: coach.fullName,
+                    title: partner.fullName,
                 }),
             );
 
@@ -71,10 +99,10 @@ export class PtChatService {
         return {
             conversationId: conversation!.conversationId,
             partner: {
-                userId: String(coach.userId),
-                fullName: coach.fullName,
-                avatarUrl: coach.avatarUrl ?? null,
-                role: coach.role,
+                userId: String(partner.userId),
+                fullName: partner.fullName,
+                avatarUrl: partner.avatarUrl ?? null,
+                role: partner.role,
             },
             createdAt: conversation!.createdAt,
             updatedAt: conversation!.updatedAt,
