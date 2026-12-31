@@ -49,17 +49,17 @@ export class UserController {
         const { fullName, gmail, phone } = body;
         let oldAvatarId: string | null = null;
         const updateData: any = { fullName, gmail, phone };
-        // console.log(file);
-        if (avatar) {
-            const currentUser = await this.userService.getUserById(userId);
-            oldAvatarId = currentUser?.avatarId ?? null;
-
-            // Gán dữ liệu ảnh mới từ Multer (Nếu dùng multer-storage-cloudinary, file sẽ có path và filename)
-            updateData.avatarUrl = avatar.path;
-            updateData.avatarId = avatar.filename || (avatar as any).public_id;
-        }
 
         try {
+            if (avatar) {
+                const currentUser = await this.userService.findById(userId);
+                oldAvatarId = currentUser?.avatarId ?? null;
+
+                // Gán dữ liệu ảnh mới từ Multer (Nếu dùng multer-storage-cloudinary, file sẽ có path và filename)
+                updateData.avatarUrl = avatar.path;
+                updateData.avatarId = avatar.filename || (avatar as any).public_id;
+            }
+
             if (Object.keys(updateData).length === 0) {
                 throw new BadRequestException({ message: "No data provided for update" });
             }
@@ -104,17 +104,17 @@ export class UserController {
         let oldAvatarId: string | null = null;
         const updateData: any = { fullName, phone, gmail, bio };
 
-        // Xử lý file upload
-        if (file) {
-            const currentCoach = await this.userService.getUserById(userId);
-            oldAvatarId = currentCoach?.avatarId ?? null;
-
-            //thuộc tính filename, path phụ thuộc vào Multer Storage configuration
-            updateData.avatarUrl = file.path;
-            updateData.avatarId = file.filename;
-        }
-
         try {
+            // Xử lý file upload
+            if (file) {
+                const currentCoach = await this.userService.findById(userId);
+                oldAvatarId = currentCoach?.avatarId ?? null;
+
+                //thuộc tính filename, path phụ thuộc vào Multer Storage configuration
+                updateData.avatarUrl = file.path;
+                updateData.avatarId = file.filename;
+            }
+
             const result = await this.userService.updateMyProfile(userId, updateData);
             if (file && oldAvatarId) {
                 this.cloudinaryService.deleteImage(oldAvatarId).catch(err =>
@@ -129,8 +129,8 @@ export class UserController {
         } catch (error) {
             if (file && file.filename) {
                 await this.cloudinaryService.deleteImage(file.filename);
-                throw error;
             }
+            throw error;
         }
     }
 

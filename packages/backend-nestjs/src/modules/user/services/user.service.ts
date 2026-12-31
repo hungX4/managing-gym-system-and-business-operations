@@ -64,6 +64,16 @@ export class UserService {
         return plainToInstance(CoachResponse, coaches, { excludeExtraneousValues: true });
     }
 
+    async findById(id: string) {
+        const user = await this.userReposistory.findOne({
+            where: { userId: id as any }
+        });
+
+        if (!user) throw new NotFoundException('USER_NOT_FOUND');
+
+        return user;
+    }
+
     async getUserById(id: string) {
         const member = await this.userReposistory.findOne({
             where: { userId: id as any }
