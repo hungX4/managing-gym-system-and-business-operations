@@ -22,15 +22,24 @@ const CoachList: React.FC = () => {
         fetchCoaches();
     }, []);
 
+    const getScrollStep = () => {
+        const container = sliderRef.current;
+        if (!container) return 320;
+        const firstCard = container.firstElementChild as HTMLElement | null;
+        if (!firstCard) return container.clientWidth;
+        const gap = parseFloat(window.getComputedStyle(container).columnGap || '24');
+        return firstCard.getBoundingClientRect().width + gap;
+    };
+
     const slideLeft = () => {
         if (sliderRef.current) {
-            sliderRef.current.scrollBy({ left: -320, behavior: 'smooth' });
+            sliderRef.current.scrollBy({ left: -getScrollStep(), behavior: 'smooth' });
         }
     };
 
     const slideRight = () => {
         if (sliderRef.current) {
-            sliderRef.current.scrollBy({ left: 320, behavior: 'smooth' });
+            sliderRef.current.scrollBy({ left: getScrollStep(), behavior: 'smooth' });
         }
     };
 
@@ -41,11 +50,10 @@ const CoachList: React.FC = () => {
     );
 
     return (
-        // Xóa min-h-[70vh], chỉ dùng py-12 để dải trắng vừa vặn, không bị thừa trên dưới
-        <div className="bg-white py-12 px-4 sm:px-6 flex flex-col justify-center">
+        <div className="bg-white py-12 px-6 sm:px-8 flex flex-col justify-center">
             <div className="mx-auto w-full">
                 {/* Phần Tiêu đề */}
-                <div className="text-center mb-3">
+                <div className="text-center mb-4">
                     <h1 className="text-3xl md:text-4xl font-black uppercase tracking-tight text-gray-900 mb-2">
                         Đội Ngũ <span className="text-red-600">Huấn Luyện Viên</span>
                     </h1>
@@ -54,41 +62,31 @@ const CoachList: React.FC = () => {
                     </p>
                 </div>
 
-                {/* Khu vực Slider thu gọn lại max-w-5xl để mũi tên không bị quá xa */}
-                <div className="relative flex items-center justify-center mx-auto w-full
-                        max-w-[320px]       {/* Điện thoại: Hiển thị 1 card */}
-                        sm:max-w-[620px]    {/* Tablet: Hiển thị 2 cards */}
-                        lg:max-w-[920px]    {/* Laptop nhỏ: Hiển thị 3 cards */}
-                        xl:max-w-[1240px]   {/* Laptop to/PC: Hiển thị 4 cards */}
-                        2xl:max-w-[1550px]  {/* Màn hình siêu rộng: Hiển thị 5 cards */}">
+                {/* Khu vực Slider: 1 card (mobile), 2 (sm), 3 (lg), 4 (xl), 5 (2xl) */}
+                <div className="relative flex items-center justify-center mx-auto w-full max-w-[300px] sm:max-w-[620px] lg:max-w-[920px] xl:max-w-[1240px] 2xl:max-w-[1550px]">
 
-                    {/* Nút Cuộn Trái (neo sát vào rìa của width) */}
+                    {/* Nút Cuộn Trái */}
                     <button
+                        type="button"
                         onClick={slideLeft}
-                        className="absolute -left-4 md:-left-12 z-10 p-2.5 bg-white border border-gray-200 text-red-600 rounded-full shadow-[0_4px_15px_rgba(0,0,0,0.1)] hover:bg-red-50 hover:scale-110 transition-all duration-300 focus:outline-none"
+                        aria-label="Huấn luyện viên trước"
+                        className="absolute -left-5 md:-left-12 z-10 p-2 sm:p-2.5 bg-white border border-gray-200 text-red-600 rounded-full shadow-[0_4px_15px_rgba(0,0,0,0.12)] hover:bg-red-50 hover:scale-110 transition-all duration-300 focus:outline-none cursor-pointer"
                     >
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7" />
                         </svg>
                     </button>
 
-                    {/* Container chứa Card */}
+                    {/* Container chứa Card: hỗ trợ cả vuốt tay trên mobile lẫn snap chuẩn từng thẻ */}
                     <div
                         ref={sliderRef}
-                        // 🔥 LOGIC QUAN TRỌNG: Nếu số coach < 4 thì tự động căn giữa (justify-center), ngược lại thì dạt trái để trượt
-                        className={`flex gap-6 overflow-x-hidden scroll-smooth w-full py-4 px-2 ${coaches.length < 4 ? 'justify-center' : 'justify-start'}`}
+                        className={`coach-slider flex gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory w-full py-4 justify-start ${coaches.length < 4 ? 'xl:justify-center' : ''}`}
                         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
                     >
                         {coaches.map((coach) => (
-                            // Giữ nguyên kích thước nhỏ nhắn: w-[280px], h-[420px]
                             <div
                                 key={coach.userId}
-                                className="flex-none h-[420px] bg-[#0f172a] rounded-2xl overflow-hidden hover:border-red-600/50 transition-all duration-300 group shadow-lg hover:shadow-2xl flex flex-col border border-gray-800
-                                            w-full                                  {/* Mobile: 1 thẻ (100%) */}
-                                            sm:w-[calc((100%-1.5rem)/2)]            {/* Tablet: 2 thẻ. (1.5rem là gap-6) */}
-                                            lg:w-[calc((100%-3rem)/3)]              {/* Laptop nhỏ: 3 thẻ. (3rem là 2 cái gap-6) */}
-                                            xl:w-[calc((100%-4.5rem)/4)]            {/* Laptop to: 4 thẻ. (4.5rem là 3 cái gap-6) */}
-                                            2xl:w-[calc((100%-6rem)/5)]             {/* Màn PC to: Chính xác 5 thẻ. (6rem là 4 cái gap-6) */}"
+                                className="flex-none snap-start h-[420px] bg-[#0f172a] rounded-2xl overflow-hidden hover:border-red-600/50 transition-all duration-300 group shadow-lg hover:shadow-2xl flex flex-col border border-gray-800 w-full sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)] xl:w-[calc((100%-4.5rem)/4)] 2xl:w-[calc((100%-6rem)/5)]"
                             >
                                 {/* Avatar Section */}
                                 <div className="h-60 w-full overflow-hidden relative bg-gray-800 flex-shrink-0">
@@ -127,10 +125,12 @@ const CoachList: React.FC = () => {
 
                     {/* Nút Cuộn Phải */}
                     <button
+                        type="button"
                         onClick={slideRight}
-                        className="absolute -right-4 md:-right-12 z-10 p-2.5 bg-white border border-gray-200 text-red-600 rounded-full shadow-[0_4px_15px_rgba(0,0,0,0.1)] hover:bg-red-50 hover:scale-110 transition-all duration-300 focus:outline-none"
+                        aria-label="Huấn luyện viên tiếp theo"
+                        className="absolute -right-5 md:-right-12 z-10 p-2 sm:p-2.5 bg-white border border-gray-200 text-red-600 rounded-full shadow-[0_4px_15px_rgba(0,0,0,0.12)] hover:bg-red-50 hover:scale-110 transition-all duration-300 focus:outline-none cursor-pointer"
                     >
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" />
                         </svg>
                     </button>
@@ -140,7 +140,7 @@ const CoachList: React.FC = () => {
 
             <style dangerouslySetInnerHTML={{
                 __html: `
-                .overflow-x-hidden::-webkit-scrollbar {
+                .coach-slider::-webkit-scrollbar {
                     display: none;
                 }
             `}} />
