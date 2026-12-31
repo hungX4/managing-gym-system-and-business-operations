@@ -19,6 +19,7 @@ import { OnlinePaymentModule } from './modules/online-payment/online-payment.mod
 import { PostsModule } from './modules/posts/posts.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { AiChatModule } from './modules/ai-chat/ai-chat.module';
+import { PtChatModule } from './modules/pt-chat/pt-chat.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 @Module({
   imports: [
@@ -76,7 +77,8 @@ import { ThrottlerModule } from '@nestjs/throttler';
     OnlinePaymentModule,
     PostsModule,
     ChatModule,
-    AiChatModule
+    AiChatModule,
+    PtChatModule
   ],
   controllers: [AppController],
   providers: [AppService],
