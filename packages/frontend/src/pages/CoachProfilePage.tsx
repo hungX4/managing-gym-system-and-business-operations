@@ -20,8 +20,7 @@ const CoachProfileSettings: React.FC = () => {
         // Fetch data khi vào trang
         const fetchMyProfile = async () => {
             try {
-                const res = await coachApi.getMyProfile();
-                const data = res.data;
+                const data: any = await coachApi.getMyProfile();
                 setFormData({
                     fullName: data.fullName || '',
                     phone: data.phone || '',
@@ -29,7 +28,7 @@ const CoachProfileSettings: React.FC = () => {
                     coachType: data.coachType || 'Chưa cập nhật',
                     coachLevel: data.coachLevel || 'Chưa cập nhật'
                 });
-                setAvatarPreview(data.avatarUrl);
+                setAvatarPreview(data.avatarUrl || null);
             } catch (error) {
                 console.error("Lỗi lấy thông tin:", error);
             }
@@ -58,21 +57,26 @@ const CoachProfileSettings: React.FC = () => {
             data.append('phone', formData.phone);
             data.append('bio', formData.bio);
             if (selectedFile) {
-                data.append('avatar', selectedFile);
+                data.append('file', selectedFile);
             }
 
             // 1. Gọi API cập nhật
-            const res = await coachApi.updateMyProfile(data);
+            const res: any = await coachApi.updateMyProfile(data);
 
-            // 2. Lấy data mới nhất từ Backend trả về
-            const updatedCoach = res.data.data; // Dựa theo controller bạn viết trả về { message: "...", data: result }
+            // 2. Lấy data mới nhất từ Backend trả về (axiosClient đã bóc 1 lớp .data)
+            const updatedCoach = res?.data ?? res;
+
+            if (updatedCoach?.avatarUrl) {
+                setAvatarPreview(updatedCoach.avatarUrl);
+            }
+            setSelectedFile(null);
 
             // 3. Cập nhật lại userData trong LocalStorage (Để F5 không bị mất)
             const currentStorage = localStorage.getItem('userData');
-            if (currentStorage) {
+            if (currentStorage && updatedCoach) {
                 const userData = JSON.parse(currentStorage);
-                userData.avatarUrl = updatedCoach.avatarUrl; // Cập nhật link ảnh mới
-                userData.fullName = updatedCoach.fullName;   // Cập nhật tên mới luôn
+                if (updatedCoach.avatarUrl) userData.avatarUrl = updatedCoach.avatarUrl;
+                if (updatedCoach.fullName) userData.fullName = updatedCoach.fullName;
                 localStorage.setItem('userData', JSON.stringify(userData));
             }
 
