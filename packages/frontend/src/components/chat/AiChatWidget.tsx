@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
     Bot,
@@ -11,6 +11,7 @@ import {
     Plus,
     SendHorizontal,
     Trash2,
+    Users,
     X,
 } from 'lucide-react';
 import { MessageSenderType, Role } from '@gym/shared';
@@ -18,6 +19,7 @@ import toast from 'react-hot-toast';
 import { aiChatApi, type AiChatMessage, type AiConversation } from '../../api/ai-chat/aiChat.api';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import PtChatPanel from './PtChatPanel';
 
 interface StoredUser {
     userId?: string | number;
@@ -150,6 +152,8 @@ export const AiChatWidget: React.FC = () => {
     const [currentUser, setCurrentUser] = useState<StoredUser | null>(() => readCurrentUser());
     const [isOpen, setIsOpen] = useState(false);
     const [isExpanded, setIsExpanded] = useState(false);
+    const [activeTab, setActiveTab] = useState<'ai' | 'pt'>('ai');
+    const [hasPtUnread, setHasPtUnread] = useState(false);
 
     const [conversationId, setConversationId] = useState<number | null>(null);
     const [messages, setMessages] = useState<AiChatMessage[]>([]);
@@ -182,6 +186,8 @@ export const AiChatWidget: React.FC = () => {
                 setTotalPages(0);
                 setConversations([]);
                 setShowHistoryPanel(false);
+                setActiveTab('ai');
+                setHasPtUnread(false);
                 setIsOpen(false);
             }
             return nextUser;
@@ -233,12 +239,18 @@ export const AiChatWidget: React.FC = () => {
         };
     }, [isOpen]);
 
+    const handlePtUnreadChange = useCallback((hasUnread: boolean) => {
+        setHasPtUnread(hasUnread);
+    }, []);
+
     // Ẩn widget khi chưa đăng nhập hoặc đang ở trang /auth
     if (!currentUser || location.pathname === '/auth') {
         return null;
     }
 
     const userRole = currentUser.role ?? Role.MEMBER;
+    const myUserId = String(currentUser.userId ?? localStorage.getItem('userId') ?? '');
+    const canUsePtChat = userRole === Role.MEMBER || userRole === Role.COACH;
     const quickPrompts = QUICK_PROMPTS_BY_ROLE[userRole] ?? QUICK_PROMPTS_BY_ROLE[Role.MEMBER];
 
     const handleLoadMore = async () => {
@@ -444,11 +456,10 @@ export const AiChatWidget: React.FC = () => {
 
     return (
         <>
-            {/* Cửa sổ Chat — Fullscreen trên mobile (<640px), popup sát góc phải dưới từ tablet/laptop/PC */}
-            {isOpen && (
-                <div
-                    className={`fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#111215] shadow-2xl transition-all duration-200 sm:inset-auto sm:bottom-6 sm:right-6 sm:rounded-2xl sm:border sm:border-zinc-800 ${panelSizeClasses}`}
-                >
+            {/* Cửa sổ Chat — giữ mounted bằng CSS hidden để Socket.IO PT Chat không bị ngắt khi đóng/mở */}
+            <div
+                className={`fixed inset-0 z-50 h-[100dvh] w-screen flex-col overflow-hidden bg-[#111215] shadow-2xl transition-all duration-200 sm:inset-auto sm:bottom-6 sm:right-6 sm:rounded-2xl sm:border sm:border-zinc-800 ${panelSizeClasses} ${isOpen ? 'flex' : 'hidden'}`}
+            >
                     {/* Header */}
                     <div className="flex shrink-0 items-center justify-between border-b border-zinc-800 bg-[#18191d] px-4 py-3">
                         <div className="flex min-w-0 items-center gap-2.5">
@@ -466,32 +477,38 @@ export const AiChatWidget: React.FC = () => {
                                     </span>
                                 </div>
                                 <p className="truncate text-[11px] text-zinc-400">
-                                    Hỗ trợ tra cứu thông tin phòng tập
+                                    {activeTab === 'pt'
+                                        ? 'Nhắn tin trực tuyến với phòng tập'
+                                        : 'Hỗ trợ tra cứu thông tin phòng tập'}
                                 </p>
                             </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
-                            {/* Nút mở/đóng danh sách cuộc trò chuyện */}
-                            <button
-                                onClick={handleToggleHistory}
-                                className={`rounded-lg p-1.5 transition ${showHistoryPanel
-                                        ? 'bg-zinc-800 text-white'
-                                        : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100'
-                                    }`}
-                                aria-label="Lịch sử cuộc trò chuyện"
-                                title="Lịch sử trò chuyện"
-                            >
-                                <History className="h-4 w-4" />
-                            </button>
-                            {/* Nút tạo cuộc trò chuyện mới */}
-                            <button
-                                onClick={handleNewChat}
-                                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
-                                aria-label="Cuộc trò chuyện mới"
-                                title="Cuộc trò chuyện mới"
-                            >
-                                <Plus className="h-4 w-4" />
-                            </button>
+                            {activeTab === 'ai' && (
+                                <>
+                                    {/* Nút mở/đóng danh sách cuộc trò chuyện */}
+                                    <button
+                                        onClick={handleToggleHistory}
+                                        className={`rounded-lg p-1.5 transition ${showHistoryPanel
+                                                ? 'bg-zinc-800 text-white'
+                                                : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100'
+                                            }`}
+                                        aria-label="Lịch sử cuộc trò chuyện"
+                                        title="Lịch sử trò chuyện"
+                                    >
+                                        <History className="h-4 w-4" />
+                                    </button>
+                                    {/* Nút tạo cuộc trò chuyện mới */}
+                                    <button
+                                        onClick={handleNewChat}
+                                        className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                                        aria-label="Cuộc trò chuyện mới"
+                                        title="Cuộc trò chuyện mới"
+                                    >
+                                        <Plus className="h-4 w-4" />
+                                    </button>
+                                </>
+                            )}
                             {/* Nút phóng to / thu gọn cho màn hình từ tablet trở lên */}
                             <button
                                 onClick={() => setIsExpanded((prev) => !prev)}
@@ -515,7 +532,51 @@ export const AiChatWidget: React.FC = () => {
                         </div>
                     </div>
 
-                    {showHistoryPanel ? (
+                    {/* Thanh chuyển tab Trợ lý AI / Nhắn tin HLV (chỉ hiện cho Member & Coach) */}
+                    {canUsePtChat && (
+                        <div className="grid shrink-0 grid-cols-2 border-b border-zinc-800 bg-[#141519] p-1">
+                            <button
+                                onClick={() => setActiveTab('ai')}
+                                className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
+                                    activeTab === 'ai'
+                                        ? 'bg-zinc-800 text-white'
+                                        : 'text-zinc-400 hover:text-zinc-200'
+                                }`}
+                            >
+                                <Bot className="h-3.5 w-3.5 text-red-500" />
+                                Trợ lý AI
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setActiveTab('pt');
+                                    setShowHistoryPanel(false);
+                                }}
+                                className={`relative flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
+                                    activeTab === 'pt'
+                                        ? 'bg-zinc-800 text-white'
+                                        : 'text-zinc-400 hover:text-zinc-200'
+                                }`}
+                            >
+                                <Users className="h-3.5 w-3.5" />
+                                {userRole === Role.MEMBER ? 'Nhắn tin HLV' : 'Hội viên'}
+                                {hasPtUnread && activeTab !== 'pt' && (
+                                    <span className="h-2 w-2 rounded-full bg-red-500" />
+                                )}
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Tab PT Chat — luôn mounted cho Member/Coach để giữ Socket.IO realtime */}
+                    {canUsePtChat && (
+                        <PtChatPanel
+                            myUserId={myUserId}
+                            userRole={userRole}
+                            isVisible={isOpen && activeTab === 'pt'}
+                            onUnreadChange={handlePtUnreadChange}
+                        />
+                    )}
+
+                    {activeTab === 'ai' && (showHistoryPanel ? (
                         /* Panel danh sách các cuộc trò chuyện */
                         <div className="custom-scrollbar flex-1 overflow-y-auto px-3.5 py-3 sm:px-4">
                             <div className="mb-3 flex items-center justify-between">
@@ -687,9 +748,8 @@ export const AiChatWidget: React.FC = () => {
                                 </div>
                             </div>
                         </>
-                    )}
-                </div>
-            )}
+                    ))}
+            </div>
 
             {/* Nút bong bóng mở chat — ẩn hoàn toàn khi đang mở khung chat, hiện lại khi đóng */}
             {!isOpen && (
@@ -699,6 +759,9 @@ export const AiChatWidget: React.FC = () => {
                     aria-label="Mở Trợ lý FitStation"
                 >
                     <MessageSquareText className="h-5 w-5 sm:h-6 sm:w-6" />
+                    {hasPtUnread && (
+                        <span className="absolute right-0.5 top-0.5 h-3 w-3 rounded-full border-2 border-[#111215] bg-emerald-400" />
+                    )}
                 </button>
             )}
         </>

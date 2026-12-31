@@ -64,7 +64,7 @@ export class PtChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
             await client.join(this.getUserRoom(userId));
             this.logger.log(`Socket connected: userId=${userId} (${role}), socketId=${client.id}`);
         } catch (error) {
-            this.logger.warn(`Socket auth failed (${client.id})`);
+            this.logger.warn(`Socket auth failed (${client.id}): ${(error as Error)?.message}`);
             client.disconnect();
         }
     }
