@@ -186,8 +186,8 @@ export default function BookingPage() {
     };
 
     return (
-        <div className="flex flex-col h-screen bg-[#0a0a0a] text-white overflow-hidden">
-            <div className="flex flex-col flex-1 p-3 md:p-6 overflow-hidden">
+        <div className="min-h-screen bg-[#0a0a0a] text-white">
+            <div className="p-3 md:p-6 max-w-[1600px] mx-auto">
                 <CalendarToolbar
                     isMobile={isMobile}
                     daysToRender={daysToRender}
