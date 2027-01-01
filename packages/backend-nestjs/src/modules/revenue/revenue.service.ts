@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, Repository } from 'typeorm'; // Sửa lại đường dẫn entity của bạn
-import { MemberSubscriptionStatus } from '@gym/shared';
+import { MemberSubscriptionStatus, PackageType } from '@gym/shared';
 import { MemberSubscription } from '../subscription/entities/member-subscription.entity';
 
 @Injectable()
@@ -137,10 +137,12 @@ export class RevenueService {
             relations: ['package'],
         });
 
-        // 1. Xử lý 12 tháng cho biểu đồ cột
+        // 1. Xử lý 12 tháng cho biểu đồ cột (tách riêng Membership và PT để vẽ cột chồng)
         const monthlyChart = Array.from({ length: 12 }, (_, i) => ({
             month: `T${i + 1}`,
             revenue: 0,
+            membershipRevenue: 0,
+            ptRevenue: 0,
         }));
 
         // 2. Xử lý cơ cấu doanh thu (Biểu đồ tròn)
@@ -150,12 +152,17 @@ export class RevenueService {
             const date = new Date(sub.createdAt);
             const monthIdx = date.getMonth();
             const amount = Number(sub.actualPaid || 0);
+            const type = sub.package?.type || 'OTHER';
 
             // Cộng dồn vào tháng tương ứng
             monthlyChart[monthIdx].revenue += amount;
+            if (type === PackageType.MEMBERSHIP) {
+                monthlyChart[monthIdx].membershipRevenue += amount;
+            } else {
+                monthlyChart[monthIdx].ptRevenue += amount;
+            }
 
             // Phân loại theo type
-            const type = sub.package?.type || 'OTHER';
             revenueByType[type] = (revenueByType[type] || 0) + amount;
         });
 
