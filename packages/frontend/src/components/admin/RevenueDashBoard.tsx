@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-    BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+    Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
     ComposedChart, Line, Cell
 } from 'recharts';
-import { TrendingUp, DollarSign, Users, Package, ChevronDown, Calendar, Loader2 } from 'lucide-react';
+import { TrendingUp, Users, Package, ChevronDown, Calendar, Loader2 } from 'lucide-react';
 import { useRevenue } from '../../hooks/useRevenue';
 
 const formatCurrency = (v: number) =>
@@ -24,14 +24,14 @@ const EmployeeTooltip = ({ active, payload }: any) => {
         const data = payload[0].payload;
         const isOverTarget = data.sold >= data.target;
         return (
-            <div className="bg-[#141417] px-3.5 py-2.5 border border-zinc-800 rounded-md shadow-xl text-xs">
-                <p className="font-semibold text-zinc-100 mb-1">{data.name}</p>
-                <p className={`text-sm font-semibold tabular-nums ${isOverTarget ? 'text-blue-400' : 'text-red-400'}`}>
+            <div className="bg-[#161a22]/95 backdrop-blur-sm px-3.5 py-2.5 border border-slate-700/80 rounded-lg shadow-2xl text-xs">
+                <p className="font-semibold text-slate-100 mb-1">{data.name}</p>
+                <p className={`text-sm font-semibold tabular-nums ${isOverTarget ? 'text-slate-200' : 'text-[#dc2626]'}`}>
                     Đạt: {data.kpiPercent}% KPI
                 </p>
-                <div className="mt-1.5 space-y-0.5 text-zinc-400 tabular-nums">
-                    <p>Thực tế: <span className="text-zinc-100 font-medium">{formatCurrency(data.sold)}</span></p>
-                    <p>Chỉ tiêu: <span className="text-zinc-300">{formatCurrency(data.target)}</span></p>
+                <div className="mt-1.5 space-y-0.5 text-slate-400 tabular-nums">
+                    <p>Thực tế: <span className="text-slate-100 font-medium">{formatCurrency(data.sold)}</span></p>
+                    <p>Chỉ tiêu: <span className="text-slate-300">{formatCurrency(data.target)}</span></p>
                 </div>
             </div>
         );
@@ -39,7 +39,7 @@ const EmployeeTooltip = ({ active, payload }: any) => {
     return null;
 };
 
-// --- Custom Tooltip cho Biểu đồ 12 Tháng (không lặp dòng, hiện rõ tỷ lệ Membership vs PT) ---
+// --- Custom Tooltip cho Biểu đồ 12 Tháng (Mẫu 03: Titanium & FitStation Red #dc2626) ---
 const YearlyTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
         const row = payload[0]?.payload;
@@ -50,25 +50,25 @@ const YearlyTooltip = ({ active, payload, label }: any) => {
         const ptPct = total > 0 ? 100 - membershipPct : 0;
 
         return (
-            <div className="bg-[#141417] px-3.5 py-2.5 border border-zinc-800 rounded-md shadow-xl text-xs min-w-[190px]">
-                <div className="flex items-center justify-between gap-4 pb-1.5 mb-1.5 border-b border-zinc-800">
-                    <span className="font-semibold text-zinc-100">{label}</span>
-                    <span className="font-semibold text-zinc-100 tabular-nums">{formatCurrency(total)}</span>
+            <div className="bg-[#161a22]/95 backdrop-blur-sm px-4 py-3 border border-slate-700/80 rounded-lg shadow-[0_16px_40px_rgba(0,0,0,0.65)] text-xs min-w-[215px]">
+                <div className="flex items-center justify-between gap-5 pb-2 mb-2 border-b border-slate-800">
+                    <span className="font-bold text-slate-100 text-sm">{label}</span>
+                    <span className="font-bold text-white text-sm tabular-nums">{formatCurrency(total)}</span>
                 </div>
-                <div className="space-y-1 tabular-nums">
-                    <div className="flex items-center justify-between gap-3">
-                        <span className="flex items-center gap-1.5 text-zinc-400">
-                            <span className="w-2 h-2 rounded-xs bg-[#991b1b] inline-block" />
-                            Gói PT ({ptPct}%)
+                <div className="space-y-1.5 tabular-nums">
+                    <div className="flex items-center justify-between gap-4">
+                        <span className="flex items-center gap-2 text-slate-300">
+                            <span className="w-2 h-2 rounded-full bg-[#dc2626] inline-block shrink-0" />
+                            Gói PT ({ptPct}%):
                         </span>
-                        <span className="text-zinc-200 font-medium">{formatCurrency(pt)}</span>
+                        <span className="text-slate-100 font-semibold">{formatCurrency(pt)}</span>
                     </div>
-                    <div className="flex items-center justify-between gap-3">
-                        <span className="flex items-center gap-1.5 text-zinc-400">
-                            <span className="w-2 h-2 rounded-xs bg-[#2563eb] inline-block" />
-                            Membership ({membershipPct}%)
+                    <div className="flex items-center justify-between gap-4">
+                        <span className="flex items-center gap-2 text-slate-400">
+                            <span className="w-2 h-2 rounded-full bg-[#475569] inline-block shrink-0" />
+                            Membership ({membershipPct}%):
                         </span>
-                        <span className="text-zinc-200 font-medium">{formatCurrency(membership)}</span>
+                        <span className="text-slate-200 font-medium">{formatCurrency(membership)}</span>
                     </div>
                 </div>
             </div>
@@ -101,7 +101,7 @@ const RevenueDashboardRedBlack = () => {
     // Loading State
     if (loading && !data) {
         return (
-            <div className="flex items-center justify-center min-h-[60vh] bg-[#0a0a0a] text-zinc-400">
+            <div className="flex items-center justify-center min-h-[60vh] bg-[#0b0d11] text-slate-400">
                 <Loader2 className="animate-spin text-[#dc2626]" size={28} />
                 <span className="ml-3 text-sm font-medium">Đang tải dữ liệu...</span>
             </div>
@@ -111,7 +111,7 @@ const RevenueDashboardRedBlack = () => {
     // An toàn khi data null
     if (!data) {
         return (
-            <div className="p-6 bg-[#0a0a0a] text-zinc-400 min-h-full text-sm">
+            <div className="p-6 bg-[#0b0d11] text-slate-400 min-h-full text-sm">
                 Không có dữ liệu
             </div>
         );
@@ -124,7 +124,6 @@ const RevenueDashboardRedBlack = () => {
         ? Math.min((totalRevenue / monthlyTarget) * 100, 100).toFixed(1)
         : '0.0';
     const isTargetMet = monthlyTarget > 0 && totalRevenue >= monthlyTarget;
-    const isGrowthUp = Number(data.growthRate || 0) >= 0;
 
     // Xử lý data KPI nhân viên
     const employeeKpiData = data.employeeSales?.map((emp: any) => ({
@@ -141,14 +140,14 @@ const RevenueDashboardRedBlack = () => {
     const maxYearlyRevenue = yearlyChartData.reduce((max, item) => Math.max(max, item.revenue), 0);
 
     return (
-        <div className="p-4 xl:p-6 pb-20 bg-[#0a0a0a] min-h-full text-zinc-300 font-sans">
+        <div className="p-4 xl:p-6 pb-20 bg-[#0b0d11] min-h-full text-slate-300 font-sans">
             {/* Header & Filters */}
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 xl:mb-6 pb-3.5 xl:pb-5 border-b border-zinc-800/90 gap-3">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 xl:mb-6 pb-3.5 xl:pb-5 border-b border-slate-800/80 gap-3">
                 <div>
-                    <h1 className="text-lg sm:text-xl xl:text-2xl font-semibold text-zinc-100 tracking-tight">
+                    <h1 className="text-lg sm:text-xl xl:text-2xl font-semibold text-slate-100 tracking-tight">
                         Dashboard Doanh Thu
                     </h1>
-                    <p className="text-zinc-500 text-xs sm:text-sm mt-0.5">
+                    <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
                         Tổng hợp số liệu Tháng {selectedMonth}/{selectedYear}
                     </p>
                 </div>
@@ -160,22 +159,23 @@ const RevenueDashboardRedBlack = () => {
                         <button
                             type="button"
                             onClick={() => { setShowMonthDropdown(!showMonthDropdown); setShowYearDropdown(false); }}
-                            className="flex items-center gap-2 bg-[#141417] text-zinc-100 text-sm px-3.5 py-2 border border-zinc-800 rounded-md hover:bg-zinc-800/80 hover:border-zinc-700 transition-colors cursor-pointer"
+                            className="flex items-center gap-2 bg-[#13161c] text-slate-100 text-sm px-3.5 py-2 border border-slate-800 rounded-md hover:bg-slate-800/80 hover:border-slate-700 transition-colors cursor-pointer"
                         >
-                            <Calendar size={15} className="text-zinc-400" />
+                            <Calendar size={15} className="text-slate-400" />
                             <span>Tháng {selectedMonth}</span>
-                            <ChevronDown size={15} className={`transition-transform text-zinc-500 ${showMonthDropdown ? 'rotate-180' : ''}`} />
+                            <ChevronDown size={15} className={`transition-transform text-slate-500 ${showMonthDropdown ? 'rotate-180' : ''}`} />
                         </button>
                         {showMonthDropdown && (
-                            <div className="absolute left-0 md:left-auto md:right-0 mt-1.5 w-36 bg-[#141417] border border-zinc-800 rounded-md shadow-2xl z-50 h-64 overflow-y-auto py-1">
+                            <div className="absolute left-0 md:left-auto md:right-0 mt-1.5 w-36 bg-[#13161c] border border-slate-800 rounded-md shadow-2xl z-50 h-64 overflow-y-auto py-1">
                                 {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
                                     <button
                                         type="button"
                                         key={m}
-                                        className={`w-full text-left px-3.5 py-2 text-sm cursor-pointer transition-colors ${selectedMonth === m
-                                                ? 'bg-[#991b1b]/20 text-red-400 font-medium'
-                                                : 'text-zinc-300 hover:bg-zinc-800/80 hover:text-white'
-                                            }`}
+                                        className={`w-full text-left px-3.5 py-2 text-sm cursor-pointer transition-colors ${
+                                            selectedMonth === m
+                                                ? 'bg-[#dc2626]/15 text-[#dc2626] font-semibold'
+                                                : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                                        }`}
                                         onClick={() => { setSelectedMonth(m); setShowMonthDropdown(false); }}
                                     >
                                         Tháng {m}
@@ -190,21 +190,22 @@ const RevenueDashboardRedBlack = () => {
                         <button
                             type="button"
                             onClick={() => { setShowYearDropdown(!showYearDropdown); setShowMonthDropdown(false); }}
-                            className="flex items-center gap-2 bg-[#141417] text-zinc-100 text-sm px-3.5 py-2 border border-zinc-800 rounded-md hover:bg-zinc-800/80 hover:border-zinc-700 transition-colors cursor-pointer"
+                            className="flex items-center gap-2 bg-[#13161c] text-slate-100 text-sm px-3.5 py-2 border border-slate-800 rounded-md hover:bg-slate-800/80 hover:border-slate-700 transition-colors cursor-pointer"
                         >
                             <span>Năm {selectedYear}</span>
-                            <ChevronDown size={15} className={`transition-transform text-zinc-500 ${showYearDropdown ? 'rotate-180' : ''}`} />
+                            <ChevronDown size={15} className={`transition-transform text-slate-500 ${showYearDropdown ? 'rotate-180' : ''}`} />
                         </button>
                         {showYearDropdown && (
-                            <div className="absolute right-0 mt-1.5 w-32 bg-[#141417] border border-zinc-800 rounded-md shadow-2xl z-50 py-1">
+                            <div className="absolute right-0 mt-1.5 w-32 bg-[#13161c] border border-slate-800 rounded-md shadow-2xl z-50 py-1">
                                 {[2027, 2026, 2025].map(year => (
                                     <button
                                         type="button"
                                         key={year}
-                                        className={`w-full text-left px-3.5 py-2 text-sm cursor-pointer transition-colors ${selectedYear === year
-                                                ? 'bg-[#991b1b]/20 text-red-400 font-medium'
-                                                : 'text-zinc-300 hover:bg-zinc-800/80 hover:text-white'
-                                            }`}
+                                        className={`w-full text-left px-3.5 py-2 text-sm cursor-pointer transition-colors ${
+                                            selectedYear === year
+                                                ? 'bg-[#dc2626]/15 text-[#dc2626] font-semibold'
+                                                : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                                        }`}
                                         onClick={() => { setSelectedYear(year); setShowYearDropdown(false); }}
                                     >
                                         Năm {year}
@@ -216,46 +217,37 @@ const RevenueDashboardRedBlack = () => {
                 </div>
             </div>
 
-            {/* KPI Section (Giữ nguyên cấu trúc 2 ô: 1/3 Doanh thu + 2/3 Tiến độ KPI) */}
+            {/* KPI Section: 2 thẻ gióng thẳng hàng tuyệt đối (hàng label thẳng hàng, hàng số liệu thẳng hàng) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 xl:gap-5 mb-4 xl:mb-6">
-                <div className="bg-[#121214] p-4 xl:p-5 rounded-md border border-zinc-800">
-                    <div className="flex justify-between items-center mb-3 xl:mb-4">
-                        <div className="bg-[#18181b] border border-zinc-800 p-2 xl:p-2.5 rounded-md text-zinc-400">
-                            <DollarSign size={16} />
-                        </div>
-                        <span className={`text-xs font-medium px-2.5 py-0.5 rounded-full border tabular-nums ${isGrowthUp
-                                ? 'text-blue-400 bg-blue-500/10 border-blue-500/25'
-                                : 'text-red-400 bg-red-500/10 border-red-500/25'
-                            }`}>
-                            {isGrowthUp ? '+' : ''}{data.growthRate}%
-                        </span>
-                    </div>
-                    <p className="text-xs sm:text-sm text-zinc-400">Doanh thu T{selectedMonth}/{selectedYear}</p>
-                    <h3 className="text-xl sm:text-2xl xl:text-3xl font-semibold text-zinc-100 mt-1 tabular-nums">
+                <div className="bg-[#13161c] p-4 xl:p-5 rounded-lg border border-slate-800/90 flex flex-col justify-between">
+                    <p className="text-xs sm:text-sm text-slate-400">
+                        Doanh thu T{selectedMonth}/{selectedYear}
+                    </p>
+                    <h3 className="text-2xl xl:text-3xl font-semibold text-slate-100 mt-3 tabular-nums leading-none">
                         {formatCurrency(totalRevenue)}
                     </h3>
                 </div>
 
                 {/* Thanh tiến độ KPI */}
-                <div className="bg-[#121214] p-4 xl:p-5 rounded-md border border-zinc-800 md:col-span-2 flex flex-col justify-center">
-                    <div className="flex justify-between items-baseline mb-2.5 xl:mb-3">
-                        <div>
-                            <p className="text-xs sm:text-sm text-zinc-400">
-                                Mục tiêu tháng ({formatShortCurrency(monthlyTarget)})
-                            </p>
-                            {isTargetMet && (
-                                <p className="text-xs text-blue-400 mt-1 font-medium">Đã đạt chỉ tiêu tháng</p>
-                            )}
+                <div className="bg-[#13161c] p-4 xl:p-5 rounded-lg border border-slate-800/90 md:col-span-2 flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs sm:text-sm text-slate-400">
+                            Mục tiêu tháng ({formatShortCurrency(monthlyTarget)})
+                        </p>
+                        {isTargetMet && (
+                            <span className="text-xs text-slate-300 font-medium">Đã đạt chỉ tiêu tháng</span>
+                        )}
+                    </div>
+                    <div className="mt-3 flex items-center gap-4">
+                        <div className="flex-1 bg-[#1b2029] h-2.5 rounded-full overflow-hidden border border-slate-800">
+                            <div
+                                className={`h-full rounded-full transition-all duration-700 ${isTargetMet ? 'bg-slate-400' : 'bg-[#dc2626]'}`}
+                                style={{ width: `${progressPercent}%` }}
+                            />
                         </div>
-                        <p className={`text-xl sm:text-2xl xl:text-3xl font-semibold tabular-nums ${isTargetMet ? 'text-blue-400' : 'text-zinc-100'}`}>
+                        <p className="text-2xl xl:text-3xl font-semibold tabular-nums leading-none text-slate-100 shrink-0">
                             {progressPercent}%
                         </p>
-                    </div>
-                    <div className="w-full bg-zinc-900 h-2.5 rounded-full overflow-hidden border border-zinc-800">
-                        <div
-                            className={`h-full rounded-full transition-all duration-700 ${isTargetMet ? 'bg-[#2563eb]' : 'bg-[#991b1b]'}`}
-                            style={{ width: `${progressPercent}%` }}
-                        />
                     </div>
                 </div>
             </div>
@@ -263,29 +255,35 @@ const RevenueDashboardRedBlack = () => {
             {/* Charts Section: Mobile hiện Biểu đồ 12 tháng trước (order-1), PC giữ 1/3 Bảng vàng + 2/3 Biểu đồ */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 xl:gap-5 mb-4 xl:mb-6">
                 {/* Biểu đồ Nhân Viên */}
-                <div className="order-2 lg:order-1 bg-[#121214] p-4 xl:p-5 rounded-md border border-zinc-800 lg:col-span-1">
-                    <h3 className="text-sm font-semibold text-zinc-100 mb-3.5 xl:mb-5 pb-2.5 xl:pb-3 border-b border-zinc-800/80 flex items-center gap-2">
-                        <Users size={16} className="text-red-400" />
+                <div className="order-2 lg:order-1 bg-[#13161c] p-4 xl:p-5 rounded-lg border border-slate-800/90 lg:col-span-1">
+                    <h3 className="text-sm font-semibold text-slate-100 mb-3.5 xl:mb-5 pb-2.5 xl:pb-3 border-b border-slate-800/80 flex items-center gap-2">
+                        <Users size={16} className="text-[#dc2626]" />
                         Bảng vàng nhân viên
                     </h3>
                     <div className="h-[220px] md:h-[240px] xl:h-[300px]">
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={employeeKpiData} layout="vertical" margin={{ top: 0, right: 8, left: 0, bottom: 0 }}>
+                                <defs>
+                                    <linearGradient id="employeeTitanium" x1="0" y1="0" x2="1" y2="0">
+                                        <stop offset="0%" stopColor="#2c3544" stopOpacity={0.95} />
+                                        <stop offset="100%" stopColor="#475569" stopOpacity={0.95} />
+                                    </linearGradient>
+                                </defs>
                                 <XAxis type="number" hide domain={[0, 'dataMax + 10']} />
                                 <YAxis
                                     dataKey="name"
                                     type="category"
                                     width={105}
-                                    tick={{ fill: '#a1a1aa', fontSize: 12 }}
+                                    tick={{ fill: '#94a3b8', fontSize: 12 }}
                                     tickMargin={8}
                                     axisLine={false}
                                     tickLine={false}
                                     tickFormatter={(value) => value.length > 14 ? `${value.substring(0, 14)}...` : value}
                                 />
-                                <Tooltip cursor={{ fill: 'rgba(255, 255, 255, 0.04)' }} content={<EmployeeTooltip />} />
+                                <Tooltip cursor={{ fill: 'rgba(148, 163, 184, 0.06)' }} content={<EmployeeTooltip />} />
                                 <Bar dataKey="kpiPercent" radius={[0, 4, 4, 0]} barSize={14}>
                                     {employeeKpiData.map((entry: any, index: number) => (
-                                        <Cell key={`cell-${index}`} fill={entry.kpiPercent >= 100 ? '#2563eb' : '#991b1b'} />
+                                        <Cell key={`cell-${index}`} fill={entry.kpiPercent >= 100 ? 'url(#employeeTitanium)' : '#dc2626'} />
                                     ))}
                                 </Bar>
                             </BarChart>
@@ -293,32 +291,46 @@ const RevenueDashboardRedBlack = () => {
                     </div>
                 </div>
 
-                {/* Biểu đồ 12 Tháng */}
-                <div className="order-1 lg:order-2 bg-[#121214] p-4 xl:p-5 rounded-md border border-zinc-800 lg:col-span-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 xl:mb-5 pb-2.5 xl:pb-3 border-b border-zinc-800/80">
-                        <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
-                            <TrendingUp size={16} className="text-red-400" />
+                {/* Biểu đồ 12 Tháng — Mẫu 03: Titanium Gradient & FitStation Red (#dc2626) + Đường cong bạc */}
+                <div className="order-1 lg:order-2 bg-[#13161c] p-4 xl:p-5 rounded-lg border border-slate-800/90 lg:col-span-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 xl:mb-5 pb-2.5 xl:pb-3 border-b border-slate-800/80">
+                        <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+                            <TrendingUp size={16} className="text-[#dc2626]" />
                             Biến động cả năm {selectedYear}
                         </h3>
-                        <div className="flex items-center gap-3.5 text-xs text-zinc-400">
+                        <div className="flex items-center gap-4 text-xs text-slate-400">
                             <span className="flex items-center gap-1.5">
-                                <span className="w-2.5 h-2.5 rounded-xs bg-[#2563eb] inline-block" />
+                                <span className="w-3 h-3 rounded-xs bg-[#2c3544] border border-slate-600/80 inline-block" />
                                 Membership
                             </span>
                             <span className="flex items-center gap-1.5">
-                                <span className="w-2.5 h-2.5 rounded-xs bg-[#991b1b] inline-block" />
+                                <span className="w-3 h-3 rounded-xs bg-[#dc2626] inline-block" />
                                 Gói PT
                             </span>
                         </div>
                     </div>
                     <div className="h-[220px] md:h-[240px] xl:h-[300px]">
                         <ResponsiveContainer width="100%" height="100%">
-                            <ComposedChart data={yearlyChartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#27272a" />
+                            <ComposedChart data={yearlyChartData} margin={{ top: 12, right: 10, left: 0, bottom: 0 }}>
+                                <defs>
+                                    <linearGradient id="membershipTitanium" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor="#3b4658" stopOpacity={0.95} />
+                                        <stop offset="100%" stopColor="#1c222d" stopOpacity={0.75} />
+                                    </linearGradient>
+                                    <linearGradient id="ptFitStationRed" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor="#ef4444" stopOpacity={1} />
+                                        <stop offset="100%" stopColor="#dc2626" stopOpacity={0.9} />
+                                    </linearGradient>
+                                    <linearGradient id="trendAreaMist" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor="#cbd5e1" stopOpacity={0.14} />
+                                        <stop offset="100%" stopColor="#cbd5e1" stopOpacity={0} />
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#1e2530" />
                                 <XAxis
                                     dataKey="month"
-                                    tick={{ fill: '#a1a1aa', fontSize: 12 }}
-                                    axisLine={{ stroke: '#27272a' }}
+                                    tick={{ fill: '#94a3b8', fontSize: 12 }}
+                                    axisLine={{ stroke: '#1e2530' }}
                                     tickLine={false}
                                     tickMargin={10}
                                 />
@@ -327,19 +339,43 @@ const RevenueDashboardRedBlack = () => {
                                     domain={maxYearlyRevenue === 0 ? [0, 10_000_000] : [0, 'auto']}
                                     ticks={maxYearlyRevenue === 0 ? [0, 2_500_000, 5_000_000, 7_500_000, 10_000_000] : undefined}
                                     tickFormatter={formatShortCurrency}
-                                    tick={{ fill: '#a1a1aa', fontSize: 12 }}
+                                    tick={{ fill: '#94a3b8', fontSize: 12 }}
                                     axisLine={false}
                                     tickLine={false}
                                 />
-                                <Tooltip cursor={{ fill: 'rgba(255, 255, 255, 0.04)' }} content={<YearlyTooltip />} />
-                                <Bar dataKey="membershipRevenue" stackId="revenue" name="Membership" fill="#2563eb" fillOpacity={0.85} maxBarSize={38} />
-                                <Bar dataKey="ptRevenue" stackId="revenue" name="Gói PT" fill="#991b1b" fillOpacity={0.9} radius={[3, 3, 0, 0]} maxBarSize={38} />
+                                <Tooltip
+                                    cursor={{ stroke: '#64748b', strokeWidth: 1, strokeDasharray: '3 3', fill: 'rgba(148, 163, 184, 0.04)' }}
+                                    content={<YearlyTooltip />}
+                                />
+                                <Area
+                                    type="monotone"
+                                    dataKey="revenue"
+                                    stroke="none"
+                                    fill="url(#trendAreaMist)"
+                                    isAnimationActive={false}
+                                />
+                                <Bar
+                                    dataKey="membershipRevenue"
+                                    stackId="revenue"
+                                    name="Membership"
+                                    fill="url(#membershipTitanium)"
+                                    maxBarSize={36}
+                                />
+                                <Bar
+                                    dataKey="ptRevenue"
+                                    stackId="revenue"
+                                    name="Gói PT"
+                                    fill="url(#ptFitStationRed)"
+                                    radius={[4, 4, 0, 0]}
+                                    maxBarSize={36}
+                                />
                                 <Line
                                     type="monotone"
                                     dataKey="revenue"
-                                    stroke="#ef4444"
+                                    stroke="#cbd5e1"
                                     strokeWidth={2}
-                                    dot={{ r: 3.5, fill: '#121214', stroke: '#ef4444', strokeWidth: 2 }}
+                                    dot={{ r: 3.5, fill: '#13161c', stroke: '#cbd5e1', strokeWidth: 2 }}
+                                    activeDot={{ r: 5.5, fill: '#ffffff', stroke: '#cbd5e1', strokeWidth: 2.5 }}
                                 />
                             </ComposedChart>
                         </ResponsiveContainer>
@@ -348,10 +384,10 @@ const RevenueDashboardRedBlack = () => {
             </div>
 
             {/* Bảng chi tiết (Giữ nguyên 6 cột gốc) */}
-            <div className="bg-[#121214] rounded-md border border-zinc-800 overflow-hidden">
-                <div className="px-5 py-4 border-b border-zinc-800">
-                    <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
-                        <Package size={16} className="text-red-400" />
+            <div className="bg-[#13161c] rounded-lg border border-slate-800/90 overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-800/90">
+                    <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+                        <Package size={16} className="text-[#dc2626]" />
                         Giao dịch gần nhất (Tháng {selectedMonth})
                     </h3>
                 </div>
@@ -359,7 +395,7 @@ const RevenueDashboardRedBlack = () => {
                 <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse min-w-[640px]">
                         <thead>
-                            <tr className="bg-[#0a0a0a]/80 text-zinc-400 text-xs border-b border-zinc-800">
+                            <tr className="bg-[#0b0d11]/80 text-slate-400 text-xs border-b border-slate-800">
                                 <th className="px-5 py-3 font-medium">Ngày</th>
                                 <th className="px-5 py-3 font-medium">Khách hàng</th>
                                 <th className="px-5 py-3 font-medium">Gói tập</th>
@@ -368,29 +404,30 @@ const RevenueDashboardRedBlack = () => {
                                 <th className="px-5 py-3 font-medium text-right">Thành tiền</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-zinc-800/70 text-sm">
+                        <tbody className="divide-y divide-slate-800/70 text-sm">
                             {data.detailedPackages?.length === 0 ? (
                                 <tr>
-                                    <td colSpan={6} className="text-center py-8 text-xs text-zinc-500">
+                                    <td colSpan={6} className="text-center py-8 text-xs text-slate-500">
                                         Chưa có giao dịch nào trong tháng này
                                     </td>
                                 </tr>
                             ) : (
                                 data.detailedPackages?.map((pkg: any) => (
-                                    <tr key={pkg.id} className="hover:bg-zinc-800/40 transition-colors">
-                                        <td className="px-5 py-3.5 text-zinc-400 text-xs tabular-nums">{pkg.date}</td>
-                                        <td className="px-5 py-3.5 font-medium text-zinc-100">{pkg.customer}</td>
-                                        <td className="px-5 py-3.5 text-zinc-300">{pkg.packageName}</td>
+                                    <tr key={pkg.id} className="hover:bg-slate-800/40 transition-colors">
+                                        <td className="px-5 py-3.5 text-slate-400 text-xs tabular-nums">{pkg.date}</td>
+                                        <td className="px-5 py-3.5 font-medium text-slate-100">{pkg.customer}</td>
+                                        <td className="px-5 py-3.5 text-slate-300">{pkg.packageName}</td>
                                         <td className="px-5 py-3.5">
-                                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${pkg.type === 'MEMBERSHIP'
-                                                    ? 'bg-zinc-800/80 text-zinc-300 border-zinc-700'
-                                                    : 'bg-[#991b1b]/20 text-red-300 border-[#991b1b]/40'
-                                                }`}>
+                                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                                                pkg.type === 'MEMBERSHIP'
+                                                    ? 'bg-[#2c3544]/70 text-slate-200 border-slate-700'
+                                                    : 'bg-[#dc2626]/15 text-red-400 border-[#dc2626]/40'
+                                            }`}>
                                                 {pkg.type}
                                             </span>
                                         </td>
-                                        <td className="px-5 py-3.5 text-zinc-400">{pkg.seller || 'Club'}</td>
-                                        <td className="px-5 py-3.5 text-right font-semibold text-zinc-100 tabular-nums">
+                                        <td className="px-5 py-3.5 text-slate-400">{pkg.seller || 'Club'}</td>
+                                        <td className="px-5 py-3.5 text-right font-semibold text-slate-100 tabular-nums">
                                             {formatCurrency(pkg.amount)}
                                         </td>
                                     </tr>

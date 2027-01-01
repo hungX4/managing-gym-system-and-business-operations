@@ -29,16 +29,16 @@ export default function AdminLayout() {
     }, [isMobileMenuOpen]);
 
     return (
-        <div className="flex h-[calc(100dvh-4rem)] bg-[#0a0a0a] text-white overflow-hidden">
+        <div className="flex h-[calc(100dvh-4rem)] bg-[#0b0d11] text-white overflow-hidden">
             {/* 1. DESKTOP SIDEBAR (Mini-rail: mở w-56 <-> thu gọn còn dải icon w-16) */}
             <aside
-                className={`hidden md:flex flex-col shrink-0 bg-[#121214] border-r border-zinc-800 transition-all duration-300 ease-in-out ${
+                className={`hidden md:flex flex-col shrink-0 bg-[#13161c] border-r border-slate-800/90 transition-all duration-300 ease-in-out ${
                     isSidebarOpen ? 'w-56' : 'w-16'
                 }`}
             >
                 {/* Header Sidebar: chứa nút đóng/mở gọn bên trong, không nổi đè lên nội dung */}
                 <div
-                    className={`h-14 shrink-0 border-b border-zinc-800 flex items-center ${
+                    className={`h-14 shrink-0 border-b border-slate-800/90 flex items-center ${
                         isSidebarOpen ? 'justify-between px-4' : 'justify-center px-2'
                     }`}
                 >
@@ -115,7 +115,7 @@ export default function AdminLayout() {
                         className="absolute inset-0 bg-black/70 backdrop-blur-xs"
                         onClick={() => setIsMobileMenuOpen(false)}
                     />
-                    <aside className="relative z-50 w-64 max-w-[80vw] h-full bg-[#121214] border-r border-zinc-800 flex flex-col shadow-2xl">
+                    <aside className="relative z-50 w-64 max-w-[80vw] h-full bg-[#13161c] border-r border-slate-800/90 flex flex-col shadow-2xl">
                         <div className="h-12 shrink-0 px-4 border-b border-zinc-800 flex items-center justify-between">
                             <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">
                                 Quản trị
@@ -178,7 +178,7 @@ export default function AdminLayout() {
             {/* 3. KHU VỰC NỘI DUNG CHÍNH */}
             <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
                 {/* Thanh bar mỏng chỉ hiện trên Mobile để mở Drawer + xem tên mục hiện tại */}
-                <div className="md:hidden h-12 shrink-0 px-3 bg-[#121214] border-b border-zinc-800 flex items-center gap-3">
+                <div className="md:hidden h-12 shrink-0 px-3 bg-[#13161c] border-b border-slate-800/90 flex items-center gap-3">
                     <button
                         type="button"
                         onClick={() => setIsMobileMenuOpen(true)}
@@ -192,7 +192,7 @@ export default function AdminLayout() {
                     </span>
                 </div>
 
-                <main className="flex-1 overflow-y-auto bg-[#0a0a0a]">
+                <main className="flex-1 overflow-y-auto bg-[#0b0d11]">
                     <Outlet context={{ isSidebarOpen }} />
                 </main>
             </div>
